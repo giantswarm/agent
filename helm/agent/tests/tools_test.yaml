@@ -25,11 +25,11 @@ tests:
           path: spec.headersFrom
           value:
             - name: X-Muster-Toolset
-              value: preset:read-only,workflow:incident-triage
+              value: preset:read-only,workflow:incident-triage,preset:agent-platform
         template: templates/remotemcpserver.yaml
       - equal:
           path: spec.description
-          value: muster MCP gateway of agent demo (toolset preset:read-only,workflow:incident-triage)
+          value: muster MCP gateway of agent demo (toolset preset:read-only,workflow:incident-triage,preset:agent-platform)
         template: templates/remotemcpserver.yaml
       - equal:
           path: spec.template.tools[0].mcp.server.name
@@ -52,13 +52,13 @@ tests:
           path: spec.headersFrom
           value:
             - name: X-Muster-Toolset
-              value: server:pagerduty,server:github,tool:x_github_merge_pull_request,tool:x_github_delete_repository
+              value: server:pagerduty,server:github,tool:x_github_merge_pull_request,tool:x_github_delete_repository,preset:agent-platform
             - name: X-Muster-Tool-Approval
               value: server:github=Ask,tool:x_github_merge_pull_request=Allow,tool:x_github_delete_repository=Block
         template: templates/remotemcpserver.yaml
       - equal:
           path: spec.description
-          value: muster MCP gateway of agent demo (toolset server:pagerduty,server:github,tool:x_github_merge_pull_request,tool:x_github_delete_repository)
+          value: muster MCP gateway of agent demo (toolset server:pagerduty,server:github,tool:x_github_merge_pull_request,tool:x_github_delete_repository,preset:agent-platform)
         template: templates/remotemcpserver.yaml
       - lengthEqual:
           path: spec.template.tools
@@ -78,7 +78,7 @@ tests:
           path: spec.headersFrom
           value:
             - name: X-Muster-Toolset
-              value: server:github
+              value: server:github,preset:agent-platform
             - name: X-Muster-Tool-Approval
               value: default=Ask
         template: templates/remotemcpserver.yaml
@@ -186,7 +186,7 @@ tests:
           path: spec.headersFrom
           value:
             - name: X-Muster-Toolset
-              value: server:github
+              value: server:github,preset:agent-platform
             - name: X-Muster-Tool-Approval
               value: default=Ask
         template: templates/remotemcpserver.yaml

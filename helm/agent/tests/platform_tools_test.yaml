@@ -1,0 +1,108 @@
+# Chart 4.0: every agent bound to muster gets the platform's tools,
+# preset:agent-platform, composed into its tool list. The composed entry
+# carries no setting, never duplicates one the list names, and leaves a
+# chat-only agent alone.
+#
+# Run with: make helm-test (helm unittest helm/agent).
+suite: platform tools
+templates:
+  - templates/remotemcpserver.yaml
+release:
+  name: demo
+  namespace: demo-ns
+set:
+  modelConfig.name: demo-model
+tests:
+  - it: renders the platform's tools alone when neither tools nor toolset is set
+    asserts:
+      - equal:
+          path: spec.headersFrom
+          value:
+            - name: X-Muster-Toolset
+              value: preset:agent-platform
+
+  - it: adds the platform's tools to an explicit customer list, without a setting
+    set:
+      tools:
+        - server:github: Allow
+    asserts:
+      - equal:
+          path: spec.headersFrom
+          value:
+            - name: X-Muster-Toolset
+              value: server:github,preset:agent-platform
+            - name: X-Muster-Tool-Approval
+              value: server:github=Allow
+
+  - it: adds the platform's tools to a deprecated toolset
+    set:
+      toolset:
+        - preset:read-only
+    asserts:
+      - equal:
+          path: spec.headersFrom[0].value
+          value: preset:read-only,preset:agent-platform
+
+  - it: keeps a list that names the platform's tools as it is
+    set:
+      tools:
+        - preset:agent-platform: Ask
+        - server:github
+    asserts:
+      - equal:
+          path: spec.headersFrom
+          value:
+            - name: X-Muster-Toolset
+              value: preset:agent-platform,server:github
+            - name: X-Muster-Tool-Approval
+              value: preset:agent-platform=Ask
+
+  - it: opts out with a Block on the platform's preset
+    set:
+      tools:
+        - server:github
+        - preset:agent-platform: Block
+    asserts:
+      - equal:
+          path: spec.headersFrom
+          value:
+            - name: X-Muster-Toolset
+              value: server:github,preset:agent-platform
+            - name: X-Muster-Tool-Approval
+              value: preset:agent-platform=Block
+
+  - it: adds the platform's tools next to preset:full without lowering its setting
+    set:
+      tools:
+        - preset:full: Ask
+    asserts:
+      - equal:
+          path: spec.headersFrom
+          value:
+            - name: X-Muster-Toolset
+              value: preset:full,preset:agent-platform
+            - name: X-Muster-Tool-Approval
+              value: preset:full=Ask
+
+  - it: renders no server for a chat-only agent
+    set:
+      tools:
+        - preset:none
+    asserts:
+      - hasDocuments:
+          count: 0
+
+  - it: renders no server with muster disabled
+    set:
+      muster.enabled: false
+    asserts:
+      - hasDocuments:
+          count: 0
+
+  - it: does not count the composed entry against the limit of 32
+    set:
+      tools: [tool:t0, tool:t1, tool:t2, tool:t3, tool:t4, tool:t5, tool:t6, tool:t7, tool:t8, tool:t9, tool:t10, tool:t11, tool:t12, tool:t13, tool:t14, tool:t15, tool:t16, tool:t17, tool:t18, tool:t19, tool:t20, tool:t21, tool:t22, tool:t23, tool:t24, tool:t25, tool:t26, tool:t27, tool:t28, tool:t29, tool:t30, tool:t31]
+    asserts:
+      - matchRegex:
+          path: spec.headersFrom[0].value
+          pattern: ^tool:t0,(tool:t[0-9]+,){30}tool:t31,preset:agent-platform$

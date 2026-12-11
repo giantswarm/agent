@@ -77,9 +77,12 @@ labels:
 ```
 
 The technical resource name defaults to the Helm release name. By default the
-agent is wired to the platform's muster gateway with **all** of its (dynamic)
-tools — implicit full access to everything the gateway exposes to the invoking
-human. Declare a **toolset** (deprecated, see `tools` below) to compose the agent with a subset:
+agent is wired to the platform's muster gateway with the **platform's tools**,
+`preset:agent-platform` (agent-manager, model-manager, kagent's session tools
+and the other platform managers; not muster's core tools): it can start
+subagents and work with Sessions, never a customer connector it was not given.
+Before 4.0 an agent without a list had implicit full access. Declare a
+**toolset** (deprecated, see `tools` below) to compose the agent with more:
 
 ```yaml
 toolset:
@@ -89,8 +92,13 @@ toolset:
   - tool:x_mcp-prometheus_query # one exposed tool
 ```
 
-The chart renders the selectors as the static `X-Muster-Toolset` header on the
-agent's `RemoteMCPServer` (`spec.headersFrom`, joined by `,`); muster resolves
+The chart renders the selectors, followed by `preset:agent-platform`, as the
+static `X-Muster-Toolset` header on the agent's `RemoteMCPServer`
+(`spec.headersFrom`, joined by `,`). A list that names `preset:agent-platform`
+itself is left as it is, so `- preset:agent-platform: Block` (in `tools`) opts
+the agent out of the platform's tools; `preset:full` selects every tool the
+gateway exposes. The composed entry carries no setting: muster's governance
+decides whether a platform write asks. muster resolves
 it on every request, so the agent's meta-tools list and call only what the
 toolset selects. Exactly `["preset:none"]` renders **no** `RemoteMCPServer`
 and no muster binding at all — a chat-only agent. An empty list fails the
