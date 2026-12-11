@@ -424,6 +424,37 @@ fail with a legible error before anything hits the cluster.
 Upgrades are values changes plus a re-apply; uninstalling the release removes
 the agent. Pin the chart version for reproducibility.
 
+## Migrating from 3.x
+
+Chart 4.0 keeps the 3.x values: a release moves without changing them. What
+changes is the muster binding: `preset:agent-platform` is added to every tool
+list that does not name it, and an unset list renders it alone (3.x rendered no
+header, which meant implicit full access).
+
+On the Agent Platform, agent-manager's `migrate` moves the releases and reports
+per release what it gains; follow the platform's
+[UPGRADE.md](https://github.com/giantswarm/agent-platform/blob/main/UPGRADE.md).
+Installing the chart yourself, move in this order:
+
+1. Run a muster whose `agent-platform` preset selects only the platform's
+   managers and that governs agent callers (`governance.mode: governed`), so the
+   platform's write tools ask before an agent runs them. A muster without it
+   lets them run unasked.
+2. Run an agent-manager that knows chart 4.0: an older one binds a Session
+   started with approval settings to the declared list only, so the Session
+   lacks the platform's tools.
+3. Move the releases to 4.x.
+
+- **Opt out** with `{"preset:agent-platform": "Block"}` in `tools`; a list that
+  names the preset keeps its own setting.
+- `preset:full` already selects the platform's tools; under governed mode
+  their writes still ask.
+- `["preset:none"]` (a chat-only agent) and a disabled muster get no binding,
+  as before.
+- A list already at muster's limits (128 selectors, 8192 bytes) fails the 4.0
+  render once the preset is added: move some selectors into a preset first.
+- Sessions that run keep their binding; new Sessions get the 4.0 one.
+
 ## Migrating from 2.x
 
 Chart 3.0 drops the default of `modelConfig.name` (it was
