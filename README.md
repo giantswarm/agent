@@ -77,9 +77,12 @@ labels:
 ```
 
 The technical resource name defaults to the Helm release name. By default the
-agent is wired to the platform's muster gateway with **all** of its (dynamic)
-tools — implicit full access to everything the gateway exposes to the invoking
-human. Declare a **toolset** (deprecated, see `tools` below) to compose the agent with a subset:
+agent is wired to the platform's muster gateway with the **platform's tools**,
+`preset:agent-platform` (agent-manager, model-manager, kagent's session tools
+and the other platform managers; not muster's core tools): it can start
+subagents and work with Sessions, never a customer connector it was not given.
+Before 4.0 an agent without a list had implicit full access. Declare a
+**toolset** (deprecated, see `tools` below) to compose the agent with more:
 
 ```yaml
 toolset:
@@ -89,8 +92,13 @@ toolset:
   - tool:x_mcp-prometheus_query # one exposed tool
 ```
 
-The chart renders the selectors as the static `X-Muster-Toolset` header on the
-agent's `RemoteMCPServer` (`spec.headersFrom`, joined by `,`); muster resolves
+The chart renders the selectors, followed by `preset:agent-platform`, as the
+static `X-Muster-Toolset` header on the agent's `RemoteMCPServer`
+(`spec.headersFrom`, joined by `,`). A list that names `preset:agent-platform`
+itself is left as it is, so `- preset:agent-platform: Block` (in `tools`) opts
+the agent out of the platform's tools; `preset:full` selects every tool the
+gateway exposes. The composed entry carries no setting: muster's governance
+decides whether a platform write asks. muster resolves
 it on every request, so the agent's meta-tools list and call only what the
 toolset selects. Exactly `["preset:none"]` renders **no** `RemoteMCPServer`
 and no muster binding at all — a chat-only agent. An empty list fails the
@@ -415,6 +423,37 @@ fail with a legible error before anything hits the cluster.
 
 Upgrades are values changes plus a re-apply; uninstalling the release removes
 the agent. Pin the chart version for reproducibility.
+
+## Migrating from 3.x
+
+Chart 4.0 keeps the 3.x values: a release moves without changing them. What
+changes is the muster binding: `preset:agent-platform` is added to every tool
+list that does not name it, and an unset list renders it alone (3.x rendered no
+header, which meant implicit full access).
+
+On the Agent Platform, agent-manager's `migrate` moves the releases and reports
+per release what it gains; follow the platform's
+[UPGRADE.md](https://github.com/giantswarm/agent-platform/blob/main/UPGRADE.md).
+Installing the chart yourself, move in this order:
+
+1. Run a muster whose `agent-platform` preset selects only the platform's
+   managers and that governs agent callers (`governance.mode: governed`), so the
+   platform's write tools ask before an agent runs them. A muster without it
+   lets them run unasked.
+2. Run an agent-manager that knows chart 4.0: an older one binds a Session
+   started with approval settings to the declared list only, so the Session
+   lacks the platform's tools.
+3. Move the releases to 4.x.
+
+- **Opt out** with `{"preset:agent-platform": "Block"}` in `tools`; a list that
+  names the preset keeps its own setting.
+- `preset:full` already selects the platform's tools; under governed mode
+  their writes still ask.
+- `["preset:none"]` (a chat-only agent) and a disabled muster get no binding,
+  as before.
+- A list already at muster's limits (128 selectors, 8192 bytes) fails the 4.0
+  render once the preset is added: move some selectors into a preset first.
+- Sessions that run keep their binding; new Sessions get the 4.0 one.
 
 ## Migrating from 2.x
 

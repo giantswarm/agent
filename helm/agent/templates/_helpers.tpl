@@ -109,13 +109,19 @@ the agent.* values. Empty when there is nothing to render.
 Resolve and validate the agent's tool list. `tools` (selector strings or
 one-key objects {selector: Allow|Ask|Block}) replaces the deprecated `toolset`
 (selector strings); both set fails. Prints the effective selectors, settings
-stripped, as a JSON array; prints nothing when neither is set (implicit full
-access). Settings and `default` are read by agent-manager from the release
-values and render nothing.
+stripped, as a JSON array: the declared ones followed by the platform's tools,
+preset:agent-platform, unless the list already names it (with or without a
+setting: `preset:agent-platform: Block` opts the agent out) or is exactly
+["preset:none"] (a chat-only agent); neither set prints ["preset:agent-platform"]
+(chart 4.0: no implicit full access). The composed entry carries no setting, so
+it never lowers one, and does not count against the limits. Settings and
+`default` are read by agent-manager from the release values and render nothing.
 
 Selectors are preset:<name>, server:<name>, workflow:<name> or tool:<name>.
 An empty list is refused so it can never silently mean full access; more than
-128 selectors (`tools`: 32) is refused (define a preset instead);
+128 selectors (`tools`: 32) is refused (define a preset instead), and so is a
+list over muster's limits of 128 selectors or 8192 bytes once
+preset:agent-platform is composed in;
 toolset:<name> is reserved for shared toolsets; label: exists only inside
 presets. `tools` also refuses a duplicated selector, preset:none next to other
 entries or with a setting (or `default`), and muster.requireApproval (removed
@@ -149,7 +155,7 @@ value.
     {{- fail (printf "%s must be a list of selector strings, got %s" $name (kindOf $items)) -}}
   {{- end -}}
   {{- if eq (len $items) 0 -}}
-    {{- fail (printf "%s is empty: an agent without tools declares %s: [\"preset:none\"]; leave %s unset for implicit full access to everything the gateway exposes" $name $name $name) -}}
+    {{- fail (printf "%s is empty: an agent without tools declares %s: [\"preset:none\"]; leave %s unset for the platform's tools alone (preset:agent-platform), or name preset:full for every tool the gateway exposes" $name $name $name) -}}
   {{- end -}}
   {{- if and (eq $name "tools") (gt (len $items) 32) -}}
     {{- fail (printf "tools has %d items, above the limit of 32: define a preset (muster toolsetPresets) and select it with preset:<name>" (len $items)) -}}
@@ -185,10 +191,6 @@ value.
     {{- end -}}
     {{- $selectors = append $selectors $sel -}}
   {{- end -}}
-  {{- $bytes := len (join "," $selectors) -}}
-  {{- if gt $bytes 8192 -}}
-    {{- fail (printf "%s encodes to %d bytes, above the inline limit of 8192: define a preset (muster toolsetPresets) and select it with preset:<name>" $name $bytes) -}}
-  {{- end -}}
   {{- if and (eq $name "tools") (has "preset:none" $selectors) -}}
     {{- if gt (len $selectors) 1 -}}
       {{- fail "tools: preset:none cannot be combined with other entries: a chat-only agent declares tools: [\"preset:none\"]" -}}
@@ -198,7 +200,24 @@ value.
     {{- end -}}
   {{- end -}}
 {{- end -}}
-{{- if $selectors -}}{{ toJson $selectors }}{{- end -}}
+{{- $composed := "" -}}
+{{- if ne (toJson $selectors) "[\"preset:none\"]" -}}
+  {{- if not (has "preset:agent-platform" $selectors) -}}
+    {{- $selectors = append $selectors "preset:agent-platform" -}}
+    {{- if not (kindIs "invalid" $items) -}}
+      {{- $composed = " with preset:agent-platform composed in (agent chart 4.0)" -}}
+    {{- end -}}
+  {{- end -}}
+{{- end -}}
+{{- /* muster's limits apply to the list it receives: the composed one */ -}}
+{{- if gt (len $selectors) 128 -}}
+  {{- fail (printf "%s has %d selectors%s, above muster's limit of 128: define a preset (muster toolsetPresets) for some of them and select it with preset:<name>" $name (len $selectors) $composed) -}}
+{{- end -}}
+{{- $bytes := len (join "," $selectors) -}}
+{{- if gt $bytes 8192 -}}
+  {{- fail (printf "%s encodes to %d bytes%s, above the inline limit of 8192: define a preset (muster toolsetPresets) for some of them and select it with preset:<name>" $name $bytes $composed) -}}
+{{- end -}}
+{{- toJson $selectors -}}
 {{- end -}}
 
 {{/*
@@ -242,8 +261,8 @@ so neither the RemoteMCPServer nor the muster binding is rendered.
 {{- end -}}
 
 {{/*
-The X-Muster-Toolset header value: the selectors (settings stripped) joined by
-"," (no spaces). Empty when neither tools nor toolset is set.
+The X-Muster-Toolset header value: the effective selectors (settings stripped,
+preset:agent-platform composed in) joined by "," (no spaces).
 */}}
 {{- define "agent.toolset.header" -}}
 {{- with include "agent.tools.resolve" . -}}{{ join "," (fromJsonArray .) }}{{- end -}}

@@ -300,7 +300,9 @@ muster:
 # agent-manager binds them per Session. An `Allow` over a connector's `Ask`
 # needs a grant by a connector admin through agent-manager's
 # `set_agent_approval`. `tools` with `toolset` fails the render.
-# @default -- unset: implicit full access, renders no header
+# `preset:agent-platform` is composed in unless the list names it (with
+# `Block` to opt out) or is exactly `["preset:none"]`.
+# @default -- unset: the platform's tools alone, `preset:agent-platform`
 tools:
 
 # @schema type:[string, null];enum:[Allow, Ask, Block, null]
@@ -322,13 +324,13 @@ default:
 # RemoteMCPServer (`spec.headersFrom`, the selectors joined by `,`). Exactly
 # `["preset:none"]` renders NO RemoteMCPServer and no muster binding at all, so
 # a chat-only agent pays no context for meta-tools; an empty list fails the
-# render (say `preset:none` instead). Unset (the default) renders no header and
-# the agent keeps implicit full access to everything the gateway exposes to
-# the invoking human. Built-in presets: `read-only`, `none`, `full`; the
+# render (say `preset:none` instead). `preset:agent-platform` is composed in
+# unless the list names it; unset (the default) renders it alone (before 4.0:
+# no header, implicit full access). Built-in presets: `read-only`, `none`, `full`; the
 # platform charts ship `infrastructure` and `agent-platform`. Composition, not
 # authorization: the human's identity and the backends' own authorization stay
 # the boundary.
-# @default -- unset: implicit full access, renders no header
+# @default -- unset: the platform's tools alone, `preset:agent-platform`
 toolset:
 
 # @schema type:array
