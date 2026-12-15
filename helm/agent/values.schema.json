@@ -438,6 +438,27 @@
             "description": "The platform's muster MCP gateway. Unless the agent is chat-only (toolset exactly `[\"preset:none\"]`) or `enabled` is false, the chart renders a RemoteMCPServer named after the agent that points at muster and carries the toolset header, and binds it into the Agent's spec.template.tools.",
             "additionalProperties": false,
             "properties": {
+                "actorJwt": {
+                    "type": "object",
+                    "description": "The Actor's JWT on calls to muster (kagent 2.0, RemoteMCPServer spec.actorJwt): the egress gateway adds it as `Authorization: Bearer`, and muster serves the call as the person the Session's binding names.",
+                    "additionalProperties": false,
+                    "properties": {
+                        "audiences": {
+                            "type": "array",
+                            "description": "The audiences of the token, muster's own (muster's `credentialProvider.actorBearer` audience). Empty renders no spec.actorJwt.",
+                            "items": {
+                                "type": "string"
+                            }
+                        },
+                        "expirationSeconds": {
+                            "type": [
+                                "integer",
+                                "null"
+                            ],
+                            "description": "The token's lifetime in seconds; null takes kagent's default."
+                        }
+                    }
+                },
                 "discovery": {
                     "type": "object",
                     "description": "Tool discovery by the kagent controller against muster.",

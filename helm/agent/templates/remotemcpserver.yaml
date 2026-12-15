@@ -2,8 +2,9 @@
 The agent's own muster RemoteMCPServer: the carrier of its toolset. Rendered in
 the agent's namespace unless the agent is chat-only (toolset exactly
 ["preset:none"]) or muster is disabled; the Agent's template binds it by name.
-Never an Authorization header — the Harness propagates the caller's token and a
-static header would override it, making every user act as one identity.
+Never a static Authorization header: it would make every user act as one
+identity. With muster.actorJwt.audiences the egress gateway adds the Actor's
+JWT, which muster maps to the person the Session's binding names.
 */ -}}
 {{- if include "agent.musterBinding" . }}
 apiVersion: api.kagent.dev/v1alpha3
@@ -18,6 +19,16 @@ spec:
   url: {{ .Values.muster.url | quote }}
   protocol: STREAMABLE_HTTP
   timeout: {{ .Values.muster.timeout }}
+  {{- with .Values.muster.actorJwt }}
+  {{- if .audiences }}
+  actorJwt:
+    audiences:
+      {{- toYaml .audiences | nindent 6 }}
+    {{- with .expirationSeconds }}
+    expirationSeconds: {{ . }}
+    {{- end }}
+  {{- end }}
+  {{- end }}
   {{- $toolset := include "agent.toolset.header" . }}
   {{- $approval := include "agent.tools.approvalHeader" . }}
   {{- if or $toolset $approval }}
