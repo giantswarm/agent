@@ -22,7 +22,7 @@ helm-template: ## Render the chart with defaults.
 # Prerequisite-only, no recipe: make merges it into the generated helm-test
 # rule, which keeps its recipe (the helm-unittest run) and gains the lint.
 .PHONY: helm-test
-helm-test: helm-lint helm-toolset-schema-test
+helm-test: helm-lint helm-toolset-schema-test helm-kagent-version-test
 
 .PHONY: helm-toolset-schema-test
 helm-toolset-schema-test:
@@ -42,6 +42,20 @@ helm-toolset-schema-test:
 			grep -Eq 'maxItems: got 129, want 128|at most 128 items' "$$scratch/error" || { cat "$$scratch/error" >&2; exit 1; }; \
 		fi; \
 	done
+
+# The templates refuse a kagent.version that is not a version, so a release
+# with schema validation skipped (HelmRelease disableSchemaValidation) cannot
+# render an Agent of no kagent's shape. helm-unittest validates the schema
+# first, so this renders with the schema skipped and matches the template's
+# own message.
+.PHONY: helm-kagent-version-test
+helm-kagent-version-test:
+	@set -eu; \
+	if out=$$(helm template example helm/agent --kubeconfig /dev/null --skip-schema-validation \
+		--set-string modelConfig.name=schema-test --set-string kagent.version=latest 2>&1); then \
+		echo "kagent.version=latest rendered with the schema skipped" >&2; exit 1; \
+	fi; \
+	echo "$$out" | grep -q 'kagent.version "latest" is not a version' || { echo "$$out" >&2; exit 1; }
 
 .PHONY: helm-unittest-update
 helm-unittest-update: install-helm-unittest ## Re-record the golden snapshot in helm/agent/tests/__snapshot__/ (only on purpose; say so in the PR).

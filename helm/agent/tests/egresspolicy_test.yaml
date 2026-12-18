@@ -1,0 +1,75 @@
+# Render tests for the EgressPolicy (api.kagent.dev/v1alpha3) that carries
+# agent.egress on kagent 2: named <agent>-egress, the name kagent's 1.x to 2.0
+# conversion gives the policy it creates from an Agent's spec.egress.
+suite: egresspolicy
+templates:
+  - templates/egresspolicy.yaml
+release:
+  name: demo
+  namespace: demo-ns
+tests:
+  - it: renders no EgressPolicy by default
+    asserts:
+      - hasDocuments:
+          count: 0
+
+  - it: renders no EgressPolicy on kagent 1 with agent.egress
+    set:
+      agent:
+        egress:
+          - https://github.com:443
+    asserts:
+      - hasDocuments:
+          count: 0
+
+  - it: renders no EgressPolicy on kagent 2 without agent.egress
+    set:
+      kagent.version: "2"
+    asserts:
+      - hasDocuments:
+          count: 0
+
+  - it: renders agent.egress as the destinations of <agent>-egress on kagent 2
+    set:
+      kagent.version: "2"
+      agent:
+        egress:
+          - https://github.com:443
+          - https://*.githubusercontent.com
+          - tls://db.example.com:5432
+          - tls://*.kafka.example.com:9093
+    asserts:
+      - hasDocuments:
+          count: 1
+      - isAPIVersion:
+          of: api.kagent.dev/v1alpha3
+      - isKind:
+          of: EgressPolicy
+      - equal:
+          path: metadata.name
+          value: demo-egress
+      - equal:
+          path: metadata.namespace
+          value: demo-ns
+      - equal:
+          path: metadata.labels["app.kubernetes.io/instance"]
+          value: demo
+      - equal:
+          path: spec.destinations
+          value:
+            - origin: https://github.com:443
+            - origin: https://*.githubusercontent.com
+            - origin: tls://db.example.com:5432
+            - origin: tls://*.kafka.example.com:9093
+
+  - it: names the EgressPolicy after agent.name like the Agent
+    set:
+      kagent.version: "2"
+      agent:
+        name: custom
+        egress:
+          - https://example.com
+    asserts:
+      - equal:
+          path: metadata.name
+          value: custom-egress

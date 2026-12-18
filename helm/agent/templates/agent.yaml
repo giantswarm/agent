@@ -1,9 +1,13 @@
 {{- /*
 The agent: one api.kagent.dev/v1alpha3 Agent named after the release. The
-template is inline (spec.template: what the agent is) and the Harness is
-referenced by name (spec.harnessRef: how it runs). The Harness never has to
-admit the agent, so no admission label is rendered.
+template is inline (what the agent is) and the Harness is referenced by name
+(spec.harnessRef: how it runs). The Harness never has to admit the agent, so
+no admission label is rendered. kagent.version decides the shape: on kagent 1
+the template is spec.template and agent.egress spec.egress; on kagent 2 the
+template is spec.template.inline and agent.egress reaches the agent as the
+EgressPolicy egresspolicy.yaml renders, listed last in spec.egressPolicyRefs.
 */ -}}
+{{- $kagent2 := eq (include "agent.kagentMajor" .) "2" -}}
 apiVersion: api.kagent.dev/v1alpha3
 kind: Agent
 metadata:
@@ -19,15 +23,22 @@ spec:
   harnessRef:
     name: {{ .Values.agent.harness | quote }}
   {{- include "agent.egress.validate" . }}
+  {{- if not $kagent2 }}
   {{- with .Values.agent.egress }}
   egress:
     {{- toYaml . | nindent 4 }}
   {{- end }}
-  {{- with .Values.agent.egressPolicyRefs }}
+  {{- end }}
+  {{- with include "agent.egressPolicyRefs" . | fromYamlArray }}
   egressPolicyRefs:
     {{- range . }}
     - name: {{ . | quote }}
     {{- end }}
   {{- end }}
   template:
+  {{- if $kagent2 }}
+    inline:
+      {{- include "agent.spec" . | nindent 6 }}
+  {{- else }}
     {{- include "agent.spec" . | nindent 4 }}
+  {{- end }}

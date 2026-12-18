@@ -1,0 +1,20 @@
+{{- /*
+On kagent 2, the agent's own origins (agent.egress) as an EgressPolicy in its
+namespace, which the Agent lists in spec.egressPolicyRefs. Rendered only with
+origins; kagent 1 carries them in the Agent's spec.egress instead.
+*/ -}}
+{{- if and (eq (include "agent.kagentMajor" .) "2") .Values.agent.egress }}
+{{- include "agent.egress.validate" . }}
+apiVersion: api.kagent.dev/v1alpha3
+kind: EgressPolicy
+metadata:
+  name: {{ include "agent.egressPolicyName" . }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "agent.labels" . | nindent 4 }}
+spec:
+  destinations:
+    {{- range .Values.agent.egress }}
+    - origin: {{ . | quote }}
+    {{- end }}
+{{- end }}
