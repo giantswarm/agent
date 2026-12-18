@@ -17,11 +17,12 @@ renders the default values (golden):
       harnessRef:
         name: kagent
       template:
-        modelConfig:
-          name: demo-model
-        systemPrompt: You are a helpful agent.
-        tools:
-          - mcp:
-              server:
-                kind: RemoteMCPServer
-                name: demo
+        inline:
+          modelConfig:
+            name: demo-model
+          systemPrompt: You are a helpful agent.
+          tools:
+            - mcp:
+                server:
+                  kind: RemoteMCPServer
+                  name: demo
