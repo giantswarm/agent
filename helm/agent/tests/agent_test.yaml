@@ -1472,3 +1472,155 @@ tests:
     asserts:
       - failedTemplate:
           errorPattern: 'agent[./]egressPolicyRefs'
+
+  # kagent.version: the kagent release the cluster runs. Its major decides the
+  # Agent's shape; kagent 1 is the default and the shape above.
+  - it: renders the kagent 1 shape for kagent.version 1.34.1
+    set:
+      kagent.version: 1.34.1
+      agent:
+        egress:
+          - https://github.com:443
+    asserts:
+      - exists:
+          path: spec.template.systemPrompt
+      - notExists:
+          path: spec.template.inline
+      - equal:
+          path: spec.egress
+          value:
+            - https://github.com:443
+      - notExists:
+          path: spec.egressPolicyRefs
+
+  - it: renders the template under spec.template.inline on kagent 2
+    set:
+      kagent.version: "2"
+    asserts:
+      - equal:
+          path: spec.template.inline.systemPrompt
+          value: You are a helpful agent.
+      - notExists:
+          path: spec.template.systemPrompt
+      - equal:
+          path: spec.harnessRef.name
+          value: kagent
+
+  - it: reads the major of a full kagent version
+    set:
+      kagent.version: 2.0.3
+    asserts:
+      - exists:
+          path: spec.template.inline
+
+  - it: accepts kagent.version as an integer
+    set:
+      kagent.version: 2
+    asserts:
+      - exists:
+          path: spec.template.inline
+
+  - it: references the EgressPolicy of agent.egress and renders no spec.egress on kagent 2
+    set:
+      kagent.version: "2"
+      agent:
+        egress:
+          - https://github.com:443
+    asserts:
+      - notExists:
+          path: spec.egress
+      - equal:
+          path: spec.egressPolicyRefs
+          value:
+            - name: demo-egress
+
+  - it: lists agent.egressPolicyRefs before the agent.egress policy on kagent 2
+    set:
+      kagent.version: "2"
+      agent:
+        egress:
+          - https://github.com:443
+        egressPolicyRefs:
+          - github
+          - go-modules
+    asserts:
+      - equal:
+          path: spec.egressPolicyRefs
+          value:
+            - name: github
+            - name: go-modules
+            - name: demo-egress
+
+  - it: renders agent.egressPolicyRefs alone without agent.egress on kagent 2
+    set:
+      kagent.version: "2"
+      agent:
+        egressPolicyRefs:
+          - github
+    asserts:
+      - equal:
+          path: spec.egressPolicyRefs
+          value:
+            - name: github
+
+  - it: refuses an agent.egressPolicyRefs name that is the agent.egress policy on kagent 2
+    set:
+      kagent.version: "2"
+      agent:
+        egress:
+          - https://example.com
+        egressPolicyRefs:
+          - demo-egress
+    asserts:
+      - failedTemplate:
+          errorPattern: 'agent.egressPolicyRefs names "demo-egress", the EgressPolicy this chart renders from agent.egress'
+
+  - it: accepts the agent.egress policy name in agent.egressPolicyRefs on kagent 1
+    set:
+      agent:
+        egress:
+          - https://example.com
+        egressPolicyRefs:
+          - demo-egress
+    asserts:
+      - equal:
+          path: spec.egressPolicyRefs
+          value:
+            - name: demo-egress
+
+  - it: refuses 16 agent.egressPolicyRefs names next to agent.egress on kagent 2
+    set:
+      kagent.version: "2"
+      agent:
+        egress:
+          - https://example.com
+        egressPolicyRefs: [p01, p02, p03, p04, p05, p06, p07, p08, p09, p10, p11, p12, p13, p14, p15, p16]
+    asserts:
+      - failedTemplate:
+          errorPattern: 'agent.egressPolicyRefs has 16 names and agent.egress takes one more'
+
+  - it: renders 15 agent.egressPolicyRefs names next to agent.egress on kagent 2
+    set:
+      kagent.version: "2"
+      agent:
+        egress:
+          - https://example.com
+        egressPolicyRefs: [p01, p02, p03, p04, p05, p06, p07, p08, p09, p10, p11, p12, p13, p14, p15]
+    asserts:
+      - lengthEqual:
+          path: spec.egressPolicyRefs
+          count: 16
+
+  - it: refuses a kagent major this chart does not render
+    set:
+      kagent.version: 3.0.0
+    asserts:
+      - failedTemplate:
+          errorPattern: 'kagent.version "3.0.0" selects kagent 3: this chart renders agents for kagent 1 and 2'
+
+  - it: refuses a kagent.version that is not a version through the values schema
+    set:
+      kagent.version: latest
+    asserts:
+      - failedTemplate:
+          errorPattern: kagent.version

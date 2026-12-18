@@ -235,6 +235,56 @@ the entry, before the API server does.
 {{- end -}}
 
 {{/*
+The major of kagent.version, "1" or "2": the kagent release line the Agent is
+rendered for. The templates check it as well as the values schema, so a release
+with schema validation skipped cannot render a shape no kagent admits.
+*/}}
+{{- define "agent.kagentMajor" -}}
+{{- $version := toString .Values.kagent.version -}}
+{{- if not (regexMatch `^[0-9]+(\.[0-9]+){0,2}(-[0-9A-Za-z.-]+)?$` $version) -}}
+{{- fail (printf "kagent.version %q is not a version: set the kagent release the cluster runs, such as \"2.0.3\" or \"2\"" $version) -}}
+{{- end -}}
+{{- $major := regexFind `^[0-9]+` $version -}}
+{{- if not (has $major (list "1" "2")) -}}
+{{- fail (printf "kagent.version %q selects kagent %s: this chart renders agents for kagent 1 and 2" $version $major) -}}
+{{- end -}}
+{{- $major -}}
+{{- end -}}
+
+{{/*
+The EgressPolicy that carries agent.egress on kagent 2: named <agent>-egress,
+the name kagent's 1.x to 2.0 conversion gives the policy it creates from an
+Agent's spec.egress, so the release adopts that policy on its first upgrade.
+*/}}
+{{- define "agent.egressPolicyName" -}}
+{{- printf "%s-egress" (include "agent.name" .) -}}
+{{- end -}}
+
+{{/*
+The Agent's spec.egressPolicyRefs names: agent.egressPolicyRefs, then on kagent
+2 the policy of agent.egress when it has origins, the order kagent's conversion
+writes. kagent admits at most 16.
+*/}}
+{{- define "agent.egressPolicyRefs" -}}
+{{- $own := include "agent.egressPolicyName" . -}}
+{{- $withOwn := and (eq (include "agent.kagentMajor" .) "2") .Values.agent.egress -}}
+{{- $refs := list -}}
+{{- range .Values.agent.egressPolicyRefs -}}
+{{- if and $withOwn (eq . $own) -}}
+{{- fail (printf "agent.egressPolicyRefs names %q, the EgressPolicy this chart renders from agent.egress" .) -}}
+{{- end -}}
+{{- $refs = append $refs . -}}
+{{- end -}}
+{{- if $withOwn -}}
+{{- $refs = append $refs $own -}}
+{{- end -}}
+{{- if gt (len $refs) 16 -}}
+{{- fail (printf "agent.egressPolicyRefs has %d names and agent.egress takes one more: kagent admits at most 16 EgressPolicy references" (len .Values.agent.egressPolicyRefs)) -}}
+{{- end -}}
+{{- toYaml $refs -}}
+{{- end -}}
+
+{{/*
 Validate the skills beyond what the values schema can express: a skill name is
 enabled once across skills[] and every plugin's selection, which the Harness
 refuses otherwise. Everything else (exactly one of git/oci, full commit id,
