@@ -192,8 +192,8 @@ Agent Plugins on every Harness. Which parts load depends on the Harness:
   write time (`create_agent`, `validate_agent` and `update_agent`, a Harness
   change included): on `codex`, on `kagent` from agent-manager 2.8.0, and on
   omp from agent-manager 2.15.0. An OCI source is judged at the
-  golden boot: the Agent stays `Ready=False` with reason
-  `ActorTemplateRetrying`, and its message names the format.
+  golden boot: the Agent is `Ready=False` with reason
+  `ActorTemplateFailed`, and its message names the format.
 - The fix in both cases is a root `plugin.json` (the
   [Agent Plugins](https://agent-plugins.org) manifest) beside the
   `.claude-plugin/plugin.json`. The package is then Agent Plugins everywhere:
@@ -279,7 +279,7 @@ What an author sees when it goes wrong (the Agent's conditions, see
 
 | Symptom | Cause |
 |---|---|
-| `Ready=False` `ActorTemplateRetrying` quoting the git fetch's failure, then `ActorTemplateFailed` (`golden boot 6 of 6 failed (…); no retries left`) | the Secret is missing, the token is wrong or lacks read access, or the namespace has no credential-provider policy (`atespace "ate-golden" is not permitted to resolve secrets`) |
+| `Ready=False` `ActorTemplateFailed` quoting the git fetch's failure | the Secret is missing, the token is wrong or lacks read access, or the namespace has no credential-provider policy (`atespace "ate-golden" is not permitted to resolve secrets`) |
 | `Compatible=False` `UnsupportedConfiguration` (`conflicting credentials for <host> header authorization`) | two credentials for one host |
 
 The field needs the kagent line 1.1.0 or later (giantswarm/kagent-upstream, the
