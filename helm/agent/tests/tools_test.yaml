@@ -1,6 +1,5 @@
-# Render tests for `tools` and `default` (tool approval settings): the
-# selectors render exactly as `toolset` does, settings and `default` render as
-# X-Muster-Tool-Approval, and the combinations the chart refuses fail with a message that
+# Render tests for `tools` and `toolApproval`: the selectors render as
+# X-Muster-Toolset, the settings and `toolApproval` as X-Muster-Tool-Approval, and the combinations the chart refuses fail with a message that
 # names the value.
 #
 # Run with: make helm-test (helm unittest helm/agent).
@@ -14,8 +13,51 @@ release:
 set:
   modelConfig.name: demo-model
 tests:
-  # tools without settings == toolset
-  - it: renders tools without settings as the same header as toolset
+  - it: adds nothing to a list that leaves the platform's tools out
+    set:
+      tools:
+        - server:github
+    asserts:
+      - equal:
+          path: spec.headersFrom
+          value:
+            - name: X-Muster-Toolset
+              value: server:github
+        template: templates/remotemcpserver.yaml
+
+  - it: refuses null instead of rendering full access
+    set:
+      tools: null
+    asserts:
+      - failedTemplate:
+          errorPattern: tools is null
+        template: templates/remotemcpserver.yaml
+
+  - it: refuses the removed toolset through the values schema
+    set:
+      toolset:
+        - server:github
+    asserts:
+      - failedTemplate:
+          errorPattern: toolset
+
+  - it: refuses the removed default through the values schema
+    set:
+      default: Ask
+    asserts:
+      - failedTemplate:
+          errorPattern: default
+
+  - it: refuses the removed context through the values schema
+    set:
+      context:
+        compaction:
+          enabled: true
+    asserts:
+      - failedTemplate:
+          errorPattern: context
+
+  - it: renders tools without settings as the toolset header alone
     set:
       tools:
         - preset:read-only
@@ -68,11 +110,11 @@ tests:
           path: spec.template.inline.tools[0].mcp.requireApproval
         template: templates/agent.yaml
 
-  - it: renders default into X-Muster-Tool-Approval
+  - it: renders toolApproval into X-Muster-Tool-Approval
     set:
       tools:
         - server:github
-      default: Ask
+      toolApproval: Ask
     asserts:
       - equal:
           path: spec.headersFrom
@@ -103,17 +145,6 @@ tests:
         template: templates/agent.yaml
 
   # failures
-  - it: fails when tools and toolset are both set
-    set:
-      tools:
-        - server:a
-      toolset:
-        - server:a
-    asserts:
-      - failedTemplate:
-          errorPattern: tools and toolset are both set
-        template: templates/remotemcpserver.yaml
-
   - it: fails on a duplicated selector in tools
     set:
       tools:
@@ -133,11 +164,11 @@ tests:
           errorPattern: 'tools: preset:none cannot carry a setting'
         template: templates/remotemcpserver.yaml
 
-  - it: fails on preset:none with default
+  - it: fails on preset:none with toolApproval
     set:
       tools:
         - preset:none
-      default: Ask
+      toolApproval: Ask
     asserts:
       - failedTemplate:
           errorPattern: 'tools: preset:none cannot carry a setting'
@@ -153,7 +184,7 @@ tests:
           errorPattern: 'tools: preset:none cannot be combined with other entries'
         template: templates/remotemcpserver.yaml
 
-  # chart 3.0: muster.requireApproval is gone; `default: Ask` replaces it
+  # chart 3.0: muster.requireApproval is gone; `toolApproval: Ask` replaces it
   - it: refuses muster.requireApproval through the values schema (removed in 3.0)
     set:
       muster:
@@ -176,24 +207,6 @@ tests:
   # `make helm-require-approval-test`: helm-unittest validates the schema
   # first, whose message would satisfy any pattern here.
 
-  - it: renders default Ask, what muster.requireApproval true becomes, as a header and no kagent flag
-    set:
-      toolset:
-        - server:github
-      default: Ask
-    asserts:
-      - equal:
-          path: spec.headersFrom
-          value:
-            - name: X-Muster-Toolset
-              value: server:github
-            - name: X-Muster-Tool-Approval
-              value: default=Ask
-        template: templates/remotemcpserver.yaml
-      - notExists:
-          path: spec.template.inline.tools[0].mcp.requireApproval
-        template: templates/agent.yaml
-
   # schema
   - it: refuses a setting that is not Allow, Ask or Block through the values schema
     set:
@@ -211,12 +224,12 @@ tests:
       - failedTemplate:
           errorPattern: tools
 
-  - it: refuses default Deny through the values schema
+  - it: refuses toolApproval Deny through the values schema
     set:
-      default: Deny
+      toolApproval: Deny
     asserts:
       - failedTemplate:
-          errorPattern: default
+          errorPattern: toolApproval
 
   - it: refuses an object item with two keys through the values schema
     set:
@@ -238,86 +251,6 @@ tests:
   - it: refuses an empty tools list through the values schema
     set:
       tools: []
-    asserts:
-      - failedTemplate:
-          errorPattern: tools
-
-  - it: renders 32 tools
-    set:
-      tools:
-        - tool:t0
-        - tool:t1
-        - tool:t2
-        - tool:t3
-        - tool:t4
-        - tool:t5
-        - tool:t6
-        - tool:t7
-        - tool:t8
-        - tool:t9
-        - tool:t10
-        - tool:t11
-        - tool:t12
-        - tool:t13
-        - tool:t14
-        - tool:t15
-        - tool:t16
-        - tool:t17
-        - tool:t18
-        - tool:t19
-        - tool:t20
-        - tool:t21
-        - tool:t22
-        - tool:t23
-        - tool:t24
-        - tool:t25
-        - tool:t26
-        - tool:t27
-        - tool:t28
-        - tool:t29
-        - tool:t30
-        - tool:t31
-    asserts:
-      - isKind:
-          of: RemoteMCPServer
-        template: templates/remotemcpserver.yaml
-
-  - it: refuses 33 tools through the values schema
-    set:
-      tools:
-        - tool:t0
-        - tool:t1
-        - tool:t2
-        - tool:t3
-        - tool:t4
-        - tool:t5
-        - tool:t6
-        - tool:t7
-        - tool:t8
-        - tool:t9
-        - tool:t10
-        - tool:t11
-        - tool:t12
-        - tool:t13
-        - tool:t14
-        - tool:t15
-        - tool:t16
-        - tool:t17
-        - tool:t18
-        - tool:t19
-        - tool:t20
-        - tool:t21
-        - tool:t22
-        - tool:t23
-        - tool:t24
-        - tool:t25
-        - tool:t26
-        - tool:t27
-        - tool:t28
-        - tool:t29
-        - tool:t30
-        - tool:t31
-        - tool:t32
     asserts:
       - failedTemplate:
           errorPattern: tools

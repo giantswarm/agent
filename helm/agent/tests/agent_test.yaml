@@ -1013,7 +1013,7 @@ tests:
 
   - it: renders no tools at all for exactly ["preset:none"]
     set:
-      toolset:
+      tools:
         - preset:none
     asserts:
       - notExists:
@@ -1021,7 +1021,7 @@ tests:
 
   - it: renders only the extraTools for ["preset:none"] with extraTools
     set:
-      toolset:
+      tools:
         - preset:none
       extraTools:
         - mcp:
@@ -1036,19 +1036,9 @@ tests:
           path: spec.template.inline.tools[0].mcp.server.name
           value: github
 
-  - it: keeps the muster binding when preset:none is combined with other selectors
-    set:
-      toolset:
-        - preset:none
-        - tool:x_mcp-kubernetes_get_pods
-    asserts:
-      - equal:
-          path: spec.template.inline.tools[0].mcp.server.name
-          value: demo
-
   - it: renders no muster binding when muster is disabled
     set:
-      toolset:
+      tools:
         - preset:read-only
       muster:
         enabled: false
@@ -1154,69 +1144,69 @@ tests:
       - failedTemplate:
           errorPattern: stsWellKnownUri
 
-  # toolset render failures (the grammar is unchanged)
-  - it: fails on an empty toolset and points at preset:none
+  # tools the values schema refuses
+  - it: refuses an empty tools list
     set:
-      toolset: []
+      tools: []
     asserts:
       - failedTemplate:
-          errorPattern: 'toolset is empty.*preset:none'
+          errorPattern: tools
 
   - it: "refuses toolset:<name> as reserved"
     set:
-      toolset:
+      tools:
         - preset:read-only
         - toolset:foo
     asserts:
       - failedTemplate:
-          errorPattern: '"toolset:foo".*reserved for shared toolsets'
+          errorPattern: "'toolset:foo' does not match pattern"
 
   - it: "refuses an inline label: selector"
     set:
-      toolset:
+      tools:
         - label:agent-platform.giantswarm.io/tool-group=infrastructure
     asserts:
       - failedTemplate:
-          errorPattern: 'label: selectors are allowed inside presets only'
+          errorPattern: "'label:agent-platform.giantswarm.io/tool-group=infrastructure' does not match pattern"
 
   - it: refuses a selector without a known prefix
     set:
-      toolset:
+      tools:
         - read-only
     asserts:
       - failedTemplate:
-          errorPattern: '"read-only" is invalid.*preset:<name>, server:<name>, workflow:<name> or tool:<name>'
+          errorPattern: "'read-only' does not match pattern"
 
   - it: refuses a selector with whitespace in the name
     set:
-      toolset:
+      tools:
         - "preset:read only"
     asserts:
       - failedTemplate:
-          errorPattern: '"preset:read only" is invalid'
+          errorPattern: "'preset:read only' does not match pattern"
 
   - it: refuses a selector with a comma in the name
     set:
-      toolset:
+      tools:
         - "tool:a,tool:b"
     asserts:
       - failedTemplate:
-          errorPattern: '"tool:a,tool:b" is invalid'
+          errorPattern: "'tool:a,tool:b' does not match pattern"
 
   - it: refuses a selector with an empty name
     set:
-      toolset:
+      tools:
         - "preset:"
     asserts:
       - failedTemplate:
-          errorPattern: '"preset:" is invalid'
+          errorPattern: "'preset:' does not match pattern"
 
-  - it: refuses a non-list toolset through the values schema
+  - it: refuses a non-list tools through the values schema
     set:
-      toolset: preset:read-only
+      tools: preset:read-only
     asserts:
       - failedTemplate:
-          errorPattern: toolset
+          errorPattern: tools
 
   - it: keeps the chart and version labels valid when the 63-character cut lands on the digest separator
     chart:
@@ -1253,25 +1243,6 @@ tests:
       - matchRegex:
           path: metadata.labels["helm.sh/chart"]
           pattern: ^[a-zA-Z0-9][-A-Za-z0-9_.]{0,61}[a-zA-Z0-9]$
-
-  # context.compaction is accepted for the values of existing releases and
-  # renders nothing: compaction lives on the platform Harness
-  # (kagent-dev/kagent#2790); the template has no context field.
-  - it: renders no spec.context whatever context.compaction says
-    set:
-      context:
-        compaction:
-          enabled: true
-          tokenThreshold: 1000
-          eventRetentionSize: 2
-          compactionInterval: 3
-          overlapSize: 1
-          summarizer:
-            modelConfig: cheap
-            promptTemplate: "Summarise {conversation_history}"
-    asserts:
-      - notExists:
-          path: spec.template.inline.context
 
   # egress: agent.egress, HTTP(S) and tls:// origins beyond what the revision
   # compiles, as the EgressPolicy <agent>-egress (egresspolicy_test.yaml) the

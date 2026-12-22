@@ -1,5 +1,5 @@
-# ct lint case: a toolset of selectors, rendered as the X-Muster-Toolset header.
-toolset:
+# ct lint case: a list of selectors, rendered as the X-Muster-Toolset header.
+tools:
   - preset:read-only
   - workflow:incident-triage
 modelConfig:

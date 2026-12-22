@@ -19,7 +19,7 @@
 #               reaches Ready and its RemoteMCPServer is accepted; a release
 #               with the chart's default values and the required
 #               modelConfig.name reaches Ready with its RemoteMCPServer.
-#   functional  test_chat_only.py: toolset ["preset:none"] reaches Ready with no
+#   functional  test_chat_only.py: tools ["preset:none"] reaches Ready with no
 #               RemoteMCPServer. test_fail_fast.py: the readiness wait answers
 #               in seconds, with the reason, for an Agent whose Harness does
 #               not exist, for a Harness on a WorkerPool without a ready worker, and for
