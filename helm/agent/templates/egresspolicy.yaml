@@ -1,0 +1,19 @@
+{{- /*
+The agent's own origins (agent.egress) as an EgressPolicy in its namespace,
+which the Agent lists in spec.egressPolicyRefs. Rendered only with origins.
+*/ -}}
+{{- if .Values.agent.egress }}
+{{- include "agent.egress.validate" . }}
+apiVersion: api.kagent.dev/v1alpha3
+kind: EgressPolicy
+metadata:
+  name: {{ include "agent.egressPolicyName" . }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "agent.labels" . | nindent 4 }}
+spec:
+  destinations:
+    {{- range .Values.agent.egress }}
+    - origin: {{ . | quote }}
+    {{- end }}
+{{- end }}

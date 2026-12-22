@@ -59,7 +59,7 @@ def test_smoke_release_reaches_ready_with_a_git_skill(kube: Kube, release: Calla
     agent = kube.get(AGENTS, SMOKE_RELEASE, namespace=KAGENT_NAMESPACE)
     assert agent
     # The contract the chart renders from values-smoke.yaml.
-    labels, annotations, spec = agent["metadata"]["labels"], agent["metadata"]["annotations"], agent["spec"]["template"]
+    labels, annotations, spec = agent["metadata"]["labels"], agent["metadata"]["annotations"], agent["spec"]["template"]["inline"]
     assert agent["apiVersion"] == API_VERSION
     assert agent["spec"]["harnessRef"] == {"name": HARNESS}
     assert "templateRef" not in agent["spec"] and "harness" not in agent["spec"]
@@ -105,9 +105,9 @@ def test_default_values_reach_ready_with_a_remotemcpserver(kube: Kube, release: 
     agent = kube.get(AGENTS, DEFAULTS_RELEASE, namespace=KAGENT_NAMESPACE)
     assert agent
     assert agent["spec"]["harnessRef"] == {"name": HARNESS}
-    assert agent["spec"]["template"]["modelConfig"] == {"name": MODEL_CONFIG}
-    assert "context" not in agent["spec"]["template"]
-    assert agent["spec"]["template"]["tools"] == [{"mcp": {"server": {"kind": "RemoteMCPServer", "name": DEFAULTS_RELEASE}}}]
+    assert agent["spec"]["template"]["inline"]["modelConfig"] == {"name": MODEL_CONFIG}
+    assert "context" not in agent["spec"]["template"]["inline"]
+    assert agent["spec"]["template"]["inline"]["tools"] == [{"mcp": {"server": {"kind": "RemoteMCPServer", "name": DEFAULTS_RELEASE}}}]
 
     server = wait_server_accepted(kube, DEFAULTS_RELEASE)
     assert server["metadata"]["labels"][DISCOVERY_LABEL] == "disabled"

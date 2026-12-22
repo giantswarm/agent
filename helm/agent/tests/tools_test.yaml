@@ -32,7 +32,7 @@ tests:
           value: muster MCP gateway of agent demo (toolset preset:read-only,workflow:incident-triage)
         template: templates/remotemcpserver.yaml
       - equal:
-          path: spec.template.tools[0].mcp.server.name
+          path: spec.template.inline.tools[0].mcp.server.name
           value: demo
         template: templates/agent.yaml
 
@@ -61,11 +61,11 @@ tests:
           value: muster MCP gateway of agent demo (toolset server:pagerduty,server:github,tool:x_github_merge_pull_request,tool:x_github_delete_repository)
         template: templates/remotemcpserver.yaml
       - lengthEqual:
-          path: spec.template.tools
+          path: spec.template.inline.tools
           count: 1
         template: templates/agent.yaml
       - notExists:
-          path: spec.template.tools[0].mcp.requireApproval
+          path: spec.template.inline.tools[0].mcp.requireApproval
         template: templates/agent.yaml
 
   - it: renders default into X-Muster-Tool-Approval
@@ -83,7 +83,7 @@ tests:
               value: default=Ask
         template: templates/remotemcpserver.yaml
       - notExists:
-          path: spec.template.tools[0].mcp.requireApproval
+          path: spec.template.inline.tools[0].mcp.requireApproval
         template: templates/agent.yaml
       - notMatchRegex:
           path: spec.description
@@ -99,7 +99,7 @@ tests:
           count: 0
         template: templates/remotemcpserver.yaml
       - notExists:
-          path: spec.template.tools
+          path: spec.template.inline.tools
         template: templates/agent.yaml
 
   # failures
@@ -191,7 +191,7 @@ tests:
               value: default=Ask
         template: templates/remotemcpserver.yaml
       - notExists:
-          path: spec.template.tools[0].mcp.requireApproval
+          path: spec.template.inline.tools[0].mcp.requireApproval
         template: templates/agent.yaml
 
   # schema

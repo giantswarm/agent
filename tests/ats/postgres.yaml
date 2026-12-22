@@ -1,0 +1,88 @@
+# The database of the ATS runtime (conftest.py install_database applies this
+# before Substrate and kagent): one PostgreSQL in the kagent namespace that
+# holds Substrate's schema (substrate) and kagent's (kagent), as the database
+# `kagent install` bundles does. Neither chart bundles one: each reads an owner
+# and a read/write connection string from the Secrets below, the charts'
+# default references (substrate postgres.*ConnectionStringSecretRef, kagent
+# database.postgres.*ConnectionStringSecretRef).
+# No TLS, no password, trusted inside the cluster; the login user owns the
+# database, so values-substrate.yaml and values-kagent.yaml name it as every
+# role the releases assume. For a kind cluster only.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: kagent-postgresql
+  namespace: kagent
+  labels: {app.kubernetes.io/name: kagent-postgresql}
+spec:
+  replicas: 1
+  strategy: {type: Recreate}
+  selector:
+    matchLabels: {app.kubernetes.io/name: kagent-postgresql}
+  template:
+    metadata:
+      labels: {app.kubernetes.io/name: kagent-postgresql}
+    spec:
+      containers:
+        - name: postgresql
+          image: docker.io/library/postgres:18.6-alpine3.23
+          env:
+            - {name: POSTGRES_DB, value: kagent}
+            - {name: POSTGRES_USER, value: postgres}
+            - {name: POSTGRES_HOST_AUTH_METHOD, value: trust}
+          ports:
+            - {name: postgresql, containerPort: 5432}
+          readinessProbe:
+            exec:
+              command: [pg_isready, -U, postgres, -d, kagent]
+            periodSeconds: 5
+          resources:
+            requests:
+              cpu: 100m
+              memory: 128Mi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: kagent-postgresql
+  namespace: kagent
+spec:
+  selector: {app.kubernetes.io/name: kagent-postgresql}
+  ports:
+    - {name: postgresql, port: 5432, targetPort: postgresql}
+---
+apiVersion: v1
+kind: Secret
+metadata:
+  name: kagent-postgres-owner
+  namespace: kagent
+type: Opaque
+stringData:
+  ownerConnectionString: postgresql://postgres@kagent-postgresql.kagent.svc:5432/kagent?sslmode=disable
+---
+apiVersion: v1
+kind: Secret
+metadata:
+  name: kagent-postgres-readwrite
+  namespace: kagent
+type: Opaque
+stringData:
+  readWriteConnectionString: postgresql://postgres@kagent-postgresql.kagent.svc:5432/kagent?sslmode=disable
+---
+apiVersion: v1
+kind: Secret
+metadata:
+  name: substrate-postgres-owner
+  namespace: ate-system
+type: Opaque
+stringData:
+  ownerConnectionString: postgresql://postgres@kagent-postgresql.kagent.svc:5432/kagent?sslmode=disable
+---
+apiVersion: v1
+kind: Secret
+metadata:
+  name: substrate-postgres-readwrite
+  namespace: ate-system
+type: Opaque
+stringData:
+  readWriteConnectionString: postgresql://postgres@kagent-postgresql.kagent.svc:5432/kagent?sslmode=disable

@@ -306,6 +306,38 @@ agent.egress.validate mirrors the Agent CRD's rule for spec.egress (HTTP(S)
 origins and tls:// origins with a port) so a bad origin fails the render naming
 the entry, before the API server does.
 */ -}}
+{{/*
+The EgressPolicy that carries agent.egress: named <agent>-egress, the name
+kagent's 1.x to 2.0 conversion gives the policy it creates from an Agent's
+spec.egress, so the release adopts that policy on its first 2.0 upgrade.
+*/}}
+{{- define "agent.egressPolicyName" -}}
+{{- printf "%s-egress" (include "agent.name" .) -}}
+{{- end -}}
+
+{{/*
+The Agent's spec.egressPolicyRefs names: agent.egressPolicyRefs, then the
+policy of agent.egress when it has origins, the order kagent's conversion
+writes. kagent admits at most 16.
+*/}}
+{{- define "agent.egressPolicyRefs" -}}
+{{- $own := include "agent.egressPolicyName" . -}}
+{{- $refs := list -}}
+{{- range .Values.agent.egressPolicyRefs -}}
+{{- if and $.Values.agent.egress (eq . $own) -}}
+{{- fail (printf "agent.egressPolicyRefs names %q, the EgressPolicy this chart renders from agent.egress" .) -}}
+{{- end -}}
+{{- $refs = append $refs . -}}
+{{- end -}}
+{{- if .Values.agent.egress -}}
+{{- $refs = append $refs $own -}}
+{{- end -}}
+{{- if gt (len $refs) 16 -}}
+{{- fail (printf "agent.egressPolicyRefs has %d names and agent.egress takes one more: kagent admits at most 16 EgressPolicy references" (len .Values.agent.egressPolicyRefs)) -}}
+{{- end -}}
+{{- toYaml $refs -}}
+{{- end -}}
+
 {{- define "agent.egress.validate" -}}
 {{- range $i, $origin := .Values.agent.egress -}}
 {{- if ne (kindOf $origin) "string" -}}

@@ -4,10 +4,11 @@
 
 The generic Helm chart for creating [kagent](https://kagent.dev) agents on the
 Giant Swarm Agent Platform. **One chart release = one agent**: the chart
-renders the agent's `Agent` (`api.kagent.dev/v1alpha3`) with its template
-inline (`spec.template`: what the agent *is*: prompt, model, skills, plugins,
-tools) and the platform `Harness` referenced by name
-(`spec.harnessRef`: how it *runs*), and, unless the agent is chat-only, the
+renders the agent's `Agent` (`api.kagent.dev/v1alpha3` of kagent 2.0) with
+its template inline (`spec.template.inline`: what the agent *is*: prompt,
+model, skills, plugins, tools) and the platform `Harness` referenced by name
+(`spec.harnessRef`: how it *runs*), the `EgressPolicy` of its own origins
+when `agent.egress` lists any, and, unless the agent is chat-only, the
 agent's own muster `RemoteMCPServer`, the carrier of its toolset.
 
 The design: one release of this chart per agent, with the agent's own muster
@@ -18,7 +19,7 @@ shape, where how an agent runs is a separate `Harness` the agent references.
 
 The chart renders, in the release namespace and named after the agent:
 
-- the **`Agent`**: `spec.template` carries the description, the system
+- the **`Agent`**: `spec.template.inline` carries the description, the system
   prompt, the `ModelConfig` by name, the skills and plugins (immutable
   sources) and the tool bindings; `spec.harnessRef`
   names the Harness that runs it (`agent.harness`, default `kagent`). The
@@ -47,7 +48,7 @@ It never touches:
   default model is the ModelConfig annotated
   `agent-platform.giantswarm.io/is-default-model-config: "true"`; the chart
   looks nothing up, so name it (or another ModelConfig) explicitly. Empty
-  renders no `spec.template.modelConfig`, and the Agent is not Ready until
+  renders no `spec.template.inline.modelConfig`, and the Agent is not Ready until
   something sets one.
 
 ## Usage
@@ -161,7 +162,7 @@ plugins:
     skills: [k8s]
 ```
 
-Rendered into `spec.template.plugins[]` as `{source: {git | oci, path},
+Rendered into `spec.template.inline.plugins[]` as `{source: {git | oci, path},
 skills}`. The schema refuses an entry without a source, with two sources or
 with a mutable source. A skill name is enabled once across `skills[]` and
 every plugin's selection.
@@ -192,8 +193,8 @@ Agent Plugins on every Harness. Which parts load depends on the Harness:
   write time (`create_agent`, `validate_agent` and `update_agent`, a Harness
   change included): on `codex`, on `kagent` from agent-manager 2.8.0, and on
   omp from agent-manager 2.15.0. An OCI source is judged at the
-  golden boot: the Agent is `Ready=False` with reason
-  `ActorTemplateFailed`, and its message names the format.
+  golden boot: the Agent stays `Ready=False` with reason
+  `ActorTemplateRetrying`, and its message names the format.
 - The fix in both cases is a root `plugin.json` (the
   [Agent Plugins](https://agent-plugins.org) manifest) beside the
   `.claude-plugin/plugin.json`. The package is then Agent Plugins everywhere:
@@ -279,7 +280,7 @@ What an author sees when it goes wrong (the Agent's conditions, see
 
 | Symptom | Cause |
 |---|---|
-| `Ready=False` `ActorTemplateFailed` quoting the git fetch's failure | the Secret is missing, the token is wrong or lacks read access, or the namespace has no credential-provider policy (`atespace "ate-golden" is not permitted to resolve secrets`) |
+| `Ready=False` `ActorTemplateRetrying` quoting the git fetch's failure, retried with a backoff for as long as the Agent exists | the Secret is missing, the token is wrong or lacks read access, or the namespace has no credential-provider policy (`atespace "ate-golden" is not permitted to resolve secrets`) |
 | `Compatible=False` `UnsupportedConfiguration` (`conflicting credentials for <host> header authorization`) | two credentials for one host |
 
 The field needs the kagent line 1.1.0 or later (giantswarm/kagent-upstream, the
@@ -304,7 +305,9 @@ so none of them goes into `agent.egress`.
 **Adding a host.** List the origin in `agent.egress`, or the same list wherever
 the agent is edited: the `egress` argument of agent-manager's `create_agent`
 and `update_agent`, "Extra egress origins" in the Dev Portal's agent form. The
-chart renders the list into the Agent's `spec.egress`:
+chart renders the list as the `EgressPolicy` `<agent>-egress` in the
+agent's namespace, which the Agent references in `spec.egressPolicyRefs`
+after `agent.egressPolicyRefs` (which then takes at most 15 names):
 
 ```yaml
 agent:
@@ -385,8 +388,7 @@ A `403` or a reset on a host the agent should reach is a missing origin: add
 it and the next revision of the agent has it.
 
 **Traffic kinds.** HTTP(S) and TLS passthrough can be allowed, by origin as
-above; a `tls://` entry needs the kagent line from 1.21.0, whose Agent
-accepts it in `spec.egress`. Raw TCP has no field in the chart yet; it follows once the
+above. Raw TCP has no field in the chart yet; it follows once the
 platform ships it.
 
 ### Readiness
@@ -415,6 +417,26 @@ fail with a legible error before anything hits the cluster.
 
 Upgrades are values changes plus a re-apply; uninstalling the release removes
 the agent. Pin the chart version for reproducibility.
+
+## Migrating from 3.x
+
+Chart 4.0 renders the `Agent` of kagent 2.0 (the kagent line on upstream
+v1.0.1): the same `api.kagent.dev/v1alpha3` group and version, with the
+template under `spec.template.inline` instead of directly under
+`spec.template`, and no `spec.egress`. kagent 2.0 refuses the 3.x shape, so
+the chart installs only with kagent 2.0, and a 3.x release keeps rendering only
+while kagent is on 1.x. The values contract is the 3.x one, unchanged:
+
+| 3.x value | 4.x | What changed |
+|---|---|---|
+| `agent.egress` | unchanged | rendered as the `EgressPolicy` `<agent>-egress`, listed last in `spec.egressPolicyRefs`, instead of `spec.egress`; `agent.egressPolicyRefs` then takes at most 15 names and may not name `<agent>-egress` |
+| `extraAgentSpec` | unchanged | deep-merges into `spec.template.inline` |
+| everything else | unchanged | the template fields move under `spec.template.inline` |
+
+kagent's 1.x to 2.0 conversion moves each stored Agent's template under
+`spec.template.inline` and turns its `spec.egress` into an `EgressPolicy` named
+`<agent>-egress`, the name this chart renders, so the first 4.x upgrade of a
+release takes that policy over instead of leaving a second one behind.
 
 ## Migrating from 2.x
 
@@ -493,7 +515,7 @@ API, and the values contract changes with it. Value by value:
 | `skills.gitAuthSecretRef` (`{name}`) | `skillsGitAuthSecretRef.name` (since 1.2) | a sibling of the `skills` list; one Secret (key `token`) rendered as `credentialRef` on every git skill; every git skill needs an https URL |
 | `muster.enabled` | unchanged | gates the `RemoteMCPServer` and the binding |
 | `muster.serverRef.*` | **removed** | the chart renders the agent's own `RemoteMCPServer`, named after the agent, in its namespace |
-| `muster.allowedHeaders` | **removed** | the Harness propagates the caller's token (`KAGENT_PROPAGATE_TOKEN`) |
+| `muster.allowedHeaders` | **removed** | the Harness propagates the caller's token |
 | `muster.toolNames` | `muster.tools` | the binding's `tools` (muster's meta-tools) |
 | `muster.stsWellKnownUri` | **removed** | the platform's dex-only trust model has no token exchange |
 | — | `muster.url` (new) | muster's MCP endpoint; default `http://muster.agent-platform.svc.cluster.local:8090/mcp` |

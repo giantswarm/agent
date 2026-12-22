@@ -1,0 +1,15 @@
+# Values of the substrate-atelet release the ATS runtime installs into
+# ate-system (conftest.py install_substrate). atelet's node object-store plugin
+# reads and writes the snapshots in the substrate release's RustFS, the
+# settings the chart's values.yaml gives for it; the credentials are the
+# Secret substrate-bootstrap.yaml applies, RustFS's own dev defaults.
+preview:
+  - PerTemplateSnapshotLocation
+  - GoldenEgressPolicy
+
+objectStore:
+  backend: s3
+  endpoint: http://rustfs.ate-system.svc:9000
+  region: us-east-1
+  pathStyle: true
+  credentialsSecret: substrate-rustfs-credentials
