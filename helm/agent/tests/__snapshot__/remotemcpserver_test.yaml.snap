@@ -15,7 +15,10 @@ renders the default values (golden):
       name: demo
       namespace: demo-ns
     spec:
-      description: muster MCP gateway of agent demo (implicit full access)
+      description: muster MCP gateway of agent demo (toolset preset:agent-platform)
+      headersFrom:
+        - name: X-Muster-Toolset
+          value: preset:agent-platform
       protocol: STREAMABLE_HTTP
       timeout: 60m
       url: http://muster.agent-platform.svc.cluster.local:8090/mcp

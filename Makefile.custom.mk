@@ -42,6 +42,8 @@ helm-require-approval-test:
 	done; \
 	helm template example helm/agent --kubeconfig /dev/null --skip-schema-validation --set-string modelConfig.name=schema-test --set default=Ask >/dev/null
 
+# Cases are count[+preset]:expected. 128 selectors fit muster's limit only when
+# one of them is preset:agent-platform: chart 4.0 composes it into any other list.
 .PHONY: helm-toolset-schema-test
 helm-toolset-schema-test:
 	@set -eu; \
@@ -49,15 +51,21 @@ helm-toolset-schema-test:
 	mkdir -p "$$scratch_root"; \
 	scratch=$$(mktemp -d "$$scratch_root/toolset-schema.XXXXXX"); \
 	trap 'rm -rf "$$scratch"' EXIT; \
-	for count in 128 129; do \
+	for case in 127:ok 127+preset:ok 128:composed 129:schema; do \
+		spec=$${case%%:*}; want=$${case#*:}; count=$${spec%%+*}; \
 		awk -v count="$$count" 'BEGIN { print "toolset:"; for (entry = 0; entry < count; entry++) printf "  - tool:example_%d\n", entry }' > "$$scratch/values.yaml"; \
+		case "$$spec" in *+preset) echo "  - preset:agent-platform" >> "$$scratch/values.yaml";; esac; \
 		if helm template example helm/agent --kubeconfig /dev/null \
 			--set-string modelConfig.name=schema-test --values "$$scratch/values.yaml" \
 			> "$$scratch/rendered.yaml" 2> "$$scratch/error"; then \
-			test "$$count" -eq 128; \
+			test "$$want" = ok || { echo "$$case rendered" >&2; exit 1; }; \
 		else \
-			test "$$count" -eq 129 || { cat "$$scratch/error" >&2; exit 1; }; \
-			grep -Eq 'maxItems: got 129, want 128|at most 128 items' "$$scratch/error" || { cat "$$scratch/error" >&2; exit 1; }; \
+			case "$$want" in \
+				composed) pattern='has 129 selectors with preset:agent-platform composed in';; \
+				schema) pattern='maxItems: got 129, want 128|at most 128 items';; \
+				*) cat "$$scratch/error" >&2; exit 1;; \
+			esac; \
+			grep -Eq "$$pattern" "$$scratch/error" || { cat "$$scratch/error" >&2; exit 1; }; \
 		fi; \
 	done
 

@@ -78,9 +78,12 @@ labels:
 ```
 
 The technical resource name defaults to the Helm release name. By default the
-agent is wired to the platform's muster gateway with **all** of its (dynamic)
-tools — implicit full access to everything the gateway exposes to the invoking
-human. Declare a **toolset** (deprecated, see `tools` below) to compose the agent with a subset:
+agent is wired to the platform's muster gateway with the **platform's tools**,
+`preset:agent-platform` (agent-manager, model-manager, kagent's session tools
+and the other platform managers; not muster's core tools): it can start
+subagents and work with Sessions, never a customer connector it was not given.
+Before 4.0 an agent without a list had implicit full access. Declare a
+**toolset** (deprecated, see `tools` below) to compose the agent with more:
 
 ```yaml
 toolset:
@@ -90,8 +93,13 @@ toolset:
   - tool:x_mcp-prometheus_query # one exposed tool
 ```
 
-The chart renders the selectors as the static `X-Muster-Toolset` header on the
-agent's `RemoteMCPServer` (`spec.headersFrom`, joined by `,`); muster resolves
+The chart renders the selectors, followed by `preset:agent-platform`, as the
+static `X-Muster-Toolset` header on the agent's `RemoteMCPServer`
+(`spec.headersFrom`, joined by `,`). A list that names `preset:agent-platform`
+itself is left as it is, so `- preset:agent-platform: Block` (in `tools`) opts
+the agent out of the platform's tools; `preset:full` selects every tool the
+gateway exposes. The composed entry carries no setting: muster's governance
+decides whether a platform write asks. muster resolves
 it on every request, so the agent's meta-tools list and call only what the
 toolset selects. Exactly `["preset:none"]` renders **no** `RemoteMCPServer`
 and no muster binding at all — a chat-only agent. An empty list fails the
@@ -425,18 +433,53 @@ v1.0.1): the same `api.kagent.dev/v1alpha3` group and version, with the
 template under `spec.template.inline` instead of directly under
 `spec.template`, and no `spec.egress`. kagent 2.0 refuses the 3.x shape, so
 the chart installs only with kagent 2.0, and a 3.x release keeps rendering only
-while kagent is on 1.x. The values contract is the 3.x one, unchanged:
+while kagent is on 1.x. The values contract is the 3.x one: a release moves
+without changing its values, and two things render differently, the `Agent` and
+the tool list.
+
+### The Agent of kagent 2.0
 
 | 3.x value | 4.x | What changed |
 |---|---|---|
 | `agent.egress` | unchanged | rendered as the `EgressPolicy` `<agent>-egress`, listed last in `spec.egressPolicyRefs`, instead of `spec.egress`; `agent.egressPolicyRefs` then takes at most 15 names and may not name `<agent>-egress` |
 | `extraAgentSpec` | unchanged | deep-merges into `spec.template.inline` |
+| `tools`, `toolset` | unchanged | `preset:agent-platform` is added, see [The platform's tools](#the-platforms-tools) |
 | everything else | unchanged | the template fields move under `spec.template.inline` |
 
 kagent's 1.x to 2.0 conversion moves each stored Agent's template under
 `spec.template.inline` and turns its `spec.egress` into an `EgressPolicy` named
 `<agent>-egress`, the name this chart renders, so the first 4.x upgrade of a
 release takes that policy over instead of leaving a second one behind.
+
+### The platform's tools
+
+`preset:agent-platform` is added to every tool list that does not name it, and
+an unset list renders it alone (3.x rendered no header, which meant implicit
+full access).
+
+On the Agent Platform, agent-manager's `migrate` moves the releases and reports
+per release what it gains; follow the platform's
+[UPGRADE.md](https://github.com/giantswarm/agent-platform/blob/main/UPGRADE.md).
+Installing the chart yourself, move in this order:
+
+1. Run a muster whose `agent-platform` preset selects only the platform's
+   managers and that governs agent callers (`governance.mode: governed`), so the
+   platform's write tools ask before an agent runs them. A muster without it
+   lets them run unasked.
+2. Run an agent-manager that knows chart 4.0: an older one binds a Session
+   started with approval settings to the declared list only, so the Session
+   lacks the platform's tools.
+3. Move the releases to 4.x.
+
+- **Opt out** with `{"preset:agent-platform": "Block"}` in `tools`; a list that
+  names the preset keeps its own setting.
+- `preset:full` already selects the platform's tools; under governed mode
+  their writes still ask.
+- `["preset:none"]` (a chat-only agent) and a disabled muster get no binding,
+  as before.
+- A list already at muster's limits (128 selectors, 8192 bytes) fails the 4.0
+  render once the preset is added: move some selectors into a preset first.
+- Sessions that run keep their binding; new Sessions get the 4.0 one.
 
 ## Migrating from 2.x
 
