@@ -298,6 +298,35 @@ tests:
           path: spec.timeout
           value: 5m
 
+  - it: renders no actorJwt without muster.actorJwt.audiences
+    asserts:
+      - notExists:
+          path: spec.actorJwt
+
+  - it: renders muster.actorJwt.audiences as the server's actorJwt
+    set:
+      muster:
+        actorJwt:
+          audiences: [https://muster.example]
+    asserts:
+      - equal:
+          path: spec.actorJwt
+          value:
+            audiences: [https://muster.example]
+      - notMatchRegexRaw:
+          pattern: '(?i)authorization'
+
+  - it: renders muster.actorJwt.expirationSeconds with the audiences
+    set:
+      muster:
+        actorJwt:
+          audiences: [https://muster.example]
+          expirationSeconds: 1800
+    asserts:
+      - equal:
+          path: spec.actorJwt.expirationSeconds
+          value: 1800
+
   - it: refuses a muster.timeout without a unit
     set:
       muster:

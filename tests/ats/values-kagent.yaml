@@ -4,41 +4,40 @@
 # line so the two pins stay in one file). The shape the platform's meta chart
 # gives kagent, reduced to what a golden boot needs:
 #
-#   * the controller wired to the Substrate control plane in ate-system, the
-#     WorkerPool of gVisor workers it places actors on (two, so a boot never
-#     waits for the one worker), the database kagent-postgres.yaml deploys
-#     (its Secret kagent-postgres is the chart's default reference; the login
-#     user owns the database, so no role is assumed);
-#   * the default ModelConfig from `providers` with a placeholder key — Ready
+#   * the controller wired to the Substrate control plane in ate-system with
+#     its pod identity certificate (the atenet router admits only the mTLS
+#     clients values-substrate.yaml names, and ate-api-server authorizes the
+#     same identity as a bootstrap owner), and the WorkerPool of gVisor
+#     workers it places actors on (two, so a boot never waits for the one
+#     worker);
+#   * the database postgres.yaml deploys, through the chart's default Secret
+#     references kagent-postgres-owner and kagent-postgres-readwrite. Both
+#     logins are the database's owner, so both roles name that user (only an
+#     empty role is refused);
+#   * the default ModelConfig from `providers` with a placeholder key: Ready
 #     means compiled, admitted and bootable, no model is called;
-#   * no UI (the chart has no switch; zero replicas keep the Deployment
-#     without a pod — its image is the largest pull of the install), and none
-#     of the chart's bundled MCP servers and their operator: kmcp, kagent-tools
-#     and grafana-mcp are all on by default and each brings a RemoteMCPServer
-#     the controller's discovery worker connects to and catalogs on start —
-#     the platform runs none of them, and the smoke's servers (discovery
-#     disabled) must not queue behind them.
+#   * no UI, and not the chart's bundled kagent-tools MCP server: it brings a
+#     RemoteMCPServer the controller's discovery connects to and catalogs on
+#     start, the platform runs none, and the smoke's servers (discovery
+#     disabled) must not queue behind it.
 #
 # Sized for the CI executor: modest requests so the controller, its database,
 # the workers and Substrate's control plane schedule on the one node.
 fullnameOverride: kagent
 
-kmcp:
-  enabled: false
-
 kagent-tools:
   enabled: false
 
-grafana-mcp:
-  enabled: false
+config:
+  database:
+    owner:
+      role: postgres
+    readWrite:
+      role: postgres
 
 controller:
-  substrate:
+  substrateClientCertificate:
     enabled: true
-    ateApiEndpoint: dns:///api.ate-system.svc:443
-    atenetRouterURL: http://atenet-router.ate-system.svc:80
-  metrics:
-    enabled: false
   resources:
     requests:
       cpu: 100m
@@ -58,10 +57,6 @@ substrateWorkerPool:
         cpu: "2"
         memory: 2Gi
 
-database:
-  postgres:
-    role: ""
-
 providers:
   default: anthropic
   anthropic:
@@ -73,4 +68,4 @@ providers:
     apiKey: placeholder
 
 ui:
-  replicas: 0
+  enabled: false

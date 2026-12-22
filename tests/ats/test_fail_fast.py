@@ -8,28 +8,26 @@ brought up, each answered in seconds instead of the Ready timeout:
     ReferenceResolutionFailed and the Agent recovers when the Harness appears;
   * a Harness on a WorkerPool without a ready worker — a pool whose pod
     template selects a node that does not exist never gets a worker, and an
-    Agent on a Harness on that pool never boots. (A gVisor pool's
-    `spec.workerImage` is not the lever: ate-controller runs every gVisor pool
-    on the release's own `ateom-gvisor`, so a bogus image still gets a worker.)
+    Agent on a Harness on that pool never boots;
   * a Harness whose image cannot be pulled — a digest the registry has never
-    seen. The golden boot's pull fails inside the worker with the registry's
-    answer; Substrate crashes the golden actor on it and records the cause on
-    the Agent (`GoldenActorCrashed: actor … crashed: … MANIFEST_UNKNOWN`). The
-    controller cannot tell a refused pull from a transient one, so it reports
-    `Ready=False ActorTemplateRetrying` with that message and starts the boot
-    over, six boots in all before `ActorTemplateFailed`. The reason is on the
-    Agent after the first boot, seconds in; the test asserts that and does not
-    sit out the budget.
+    seen. The golden boot's pull fails inside the worker; Substrate crashes the
+    golden actor on it. The controller cannot tell a refused pull from a
+    transient one, so it reports `Ready=False ActorTemplateRetrying` and
+    starts the boot over with a backoff, for as long as the Agent stays. The
+    status names Substrate's reason and the image, never Substrate's message
+    (`golden build failed (GoldenActorCrashed): could not pull image …, retry
+    1 …`). The reason is on the Agent after the first boot, seconds in; the
+    test asserts that and does not wait for a retry.
 
-The wait ends at once on a golden boot the controller gave up on (`Ready=False
-ActorTemplateFailed`, Substrate's own message: an invalid golden actor, a
-budget spent on a crash before the snapshot, an unexpected state).
+The wait ends at once on a template the controller cannot repair (`Ready=False
+ActorTemplateRejected` or `ActorTemplateConflict`).
 
 The Harnesses and the WorkerPool of these cases are the test's own objects,
 named after the case, and are removed with the releases.
 """
 
 import logging
+import re
 import time
 from typing import Any, Callable, Dict, Iterator
 
@@ -45,7 +43,7 @@ UNPULLABLE = "ats-unpullable-image"
 # A node label no node carries: the pool's worker stays Pending.
 NO_SUCH_NODE = {"ats.giantswarm.io/no-such-node": "true"}
 # A digest the registry has never seen, in a repository that exists: the
-# Harness CRD accepts no tag, and the pull is answered 404 (MANIFEST_UNKNOWN).
+# Harness CRD accepts no tag, and the pull is answered 404.
 MISSING_HARNESS_IMAGE = "gsoci.azurecr.io/giantswarm/kagent/golang-adk@sha256:" + "0" * 64
 
 
@@ -79,10 +77,10 @@ def test_missing_harness_fails_fast(kube: Kube, release: Callable[..., None]) ->
 @pytest.mark.functional
 def test_worker_pool_without_a_ready_worker_fails_fast(kube: Kube, release: Callable[..., None], own_objects: Callable[[Dict[str, Any]], None]) -> None:
     own_objects({
-        "apiVersion": "ate.dev/v1alpha1",
+        "apiVersion": "ate.dev/v1",
         "kind": "WorkerPool",
         "metadata": {"name": NO_WORKERS, "namespace": KAGENT_NAMESPACE},
-        "spec": {"replicas": 1, "workerImage": WORKER_IMAGE, "sandboxClass": "gvisor", "template": {"nodeSelector": NO_SUCH_NODE}},
+        "spec": {"replicas": 1, "workerImage": WORKER_IMAGE, "sandboxClasses": [{"name": "gvisor"}], "template": {"nodeSelector": NO_SUCH_NODE}},
     })
     own_objects(harness_object(NO_WORKERS, worker_pool=NO_WORKERS))
     release(NO_WORKERS, sets=[f"agent.harness={NO_WORKERS}"])
@@ -108,10 +106,9 @@ def test_unpullable_harness_image_reports_the_registry_answer(kube: Kube, releas
     reported = wait_for(f"Agent {UNPULLABLE} retrying its golden boot", retrying, BOOT_TIMEOUT_S)
     elapsed = time.monotonic() - started
     logger.info("registry answer on the Agent after %.0fs: %s", elapsed, reported)
-    # Substrate crashed the golden actor on the registry's answer and recorded
-    # the cause; kagent carries it in the Ready condition's message, with the
-    # attempt's place in the budget.
-    assert "GoldenActorCrashed" in reported
-    assert "MANIFEST_UNKNOWN" in reported
-    assert "golden boot 1 of 6 failed" in reported
+    # Substrate crashed the golden actor on the refused pull; kagent names
+    # Substrate's reason and the image in the Ready condition's message.
+    assert "golden build failed (GoldenActorCrashed)" in reported
+    assert f"could not pull image {MISSING_HARNESS_IMAGE}" in reported
+    assert re.search(r", retry \d+ (at|started)", reported), reported
     assert elapsed < BOOT_TIMEOUT_S

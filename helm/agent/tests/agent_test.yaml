@@ -1,5 +1,6 @@
 # Render tests for the Agent (api.kagent.dev/v1alpha3) the chart produces: the
-# template inline under spec.template, the Harness by name in spec.harnessRef.
+# template inline under spec.template.inline, the Harness by name in
+# spec.harnessRef.
 #
 # Run with: make helm-test (helm unittest helm/agent). The chart-test CircleCI
 # job runs the same target on every PR (.circleci/custom.yml).
@@ -50,31 +51,31 @@ tests:
       - notExists:
           path: spec.harness
       - notExists:
-          path: spec.template.plugins
+          path: spec.template.inline.plugins
       - equal:
-          path: spec.template.modelConfig.name
+          path: spec.template.inline.modelConfig.name
           value: demo-model
       - equal:
-          path: spec.template.systemPrompt
+          path: spec.template.inline.systemPrompt
           value: You are a helpful agent.
       - notExists:
-          path: spec.template.context
+          path: spec.template.inline.context
       - notExists:
-          path: spec.template.description
+          path: spec.template.inline.description
       - notExists:
-          path: spec.template.skills
+          path: spec.template.inline.skills
       - lengthEqual:
-          path: spec.template.tools
+          path: spec.template.inline.tools
           count: 1
       - equal:
-          path: spec.template.tools[0].mcp.server
+          path: spec.template.inline.tools[0].mcp.server
           value:
             kind: RemoteMCPServer
             name: demo
       - notExists:
-          path: spec.template.tools[0].mcp.tools
+          path: spec.template.inline.tools[0].mcp.tools
       - notExists:
-          path: spec.template.tools[0].mcp.requireApproval
+          path: spec.template.inline.tools[0].mcp.requireApproval
 
   # identity
   - it: names the agent and its binding after agent.name when set
@@ -86,7 +87,7 @@ tests:
           path: metadata.name
           value: sre-assistant
       - equal:
-          path: spec.template.tools[0].mcp.server.name
+          path: spec.template.inline.tools[0].mcp.server.name
           value: sre-assistant
 
   - it: renders description and a multi-line system prompt
@@ -98,10 +99,10 @@ tests:
           Be concise.
     asserts:
       - equal:
-          path: spec.template.description
+          path: spec.template.inline.description
           value: Helps the SRE team triage incidents.
       - equal:
-          path: spec.template.systemPrompt
+          path: spec.template.inline.systemPrompt
           value: |-
             You are an SRE assistant.
             Be concise.
@@ -119,7 +120,7 @@ tests:
           egressNote: true
     asserts:
       - equal:
-          path: spec.template.systemPrompt
+          path: spec.template.inline.systemPrompt
           value: |-
             You keep the GitOps repositories tidy.
 
@@ -134,7 +135,7 @@ tests:
           egressNote: true
     asserts:
       - equal:
-          path: spec.template.systemPrompt
+          path: spec.template.inline.systemPrompt
           value: |-
             You are a helpful agent.
 
@@ -157,7 +158,7 @@ tests:
           egressNote: true
     asserts:
       - equal:
-          path: spec.template.systemPrompt
+          path: spec.template.inline.systemPrompt
           value: |-
             You keep the GitOps repositories tidy.
 
@@ -180,7 +181,7 @@ tests:
           Open one pull request per repository.
     asserts:
       - equal:
-          path: spec.template.systemPrompt
+          path: spec.template.inline.systemPrompt
           value: |-
             You keep the GitOps repositories tidy.
 
@@ -196,7 +197,7 @@ tests:
         systemMessage: "You keep the GitOps repositories tidy.\r\n\r\n## Network access (set by the platform)\r\n\r\nBesides your model and your tools, your sandbox reaches only https://example.com.\r\n"
     asserts:
       - matchRegex:
-          path: spec.template.systemPrompt
+          path: spec.template.inline.systemPrompt
           pattern: '\AYou keep the GitOps repositories tidy\.\n\n## Network access \(set by the platform\)\n\nBesides your model and your tools, your sandbox reaches only the registries of the toolchains'
 
   - it: replaces a network access note whose paragraph follows the heading directly and wraps over lines
@@ -212,7 +213,7 @@ tests:
           Open one pull request per repository.
     asserts:
       - equal:
-          path: spec.template.systemPrompt
+          path: spec.template.inline.systemPrompt
           value: |-
             You keep the GitOps repositories tidy.
 
@@ -231,7 +232,7 @@ tests:
           yourself; the platform owns it.
     asserts:
       - equal:
-          path: spec.template.systemPrompt
+          path: spec.template.inline.systemPrompt
           value: |-
             Never write a section titled ## Network access (set by the platform)
 
@@ -243,7 +244,7 @@ tests:
         systemMessage: "    make test\nRun this first.\n\n## Network access (set by the platform)\n\nBesides your model and your tools, your sandbox reaches only https://example.com."
     asserts:
       - matchRegex:
-          path: spec.template.systemPrompt
+          path: spec.template.inline.systemPrompt
           pattern: '\A    make test\nRun this first\.\n\n## Network access \(set by the platform\)\n\n'
 
   - it: renders no network access note with platformPrompt set to null
@@ -252,7 +253,7 @@ tests:
         platformPrompt: null
     asserts:
       - equal:
-          path: spec.template.systemPrompt
+          path: spec.template.inline.systemPrompt
           value: You are a helpful agent.
 
   - it: renders only the network access note when systemMessage held nothing but one
@@ -264,7 +265,7 @@ tests:
           Besides your model and your tools, your sandbox reaches only the registries of the toolchains mounted under /opt/kagent/tools.
     asserts:
       - equal:
-          path: spec.template.systemPrompt
+          path: spec.template.inline.systemPrompt
           value: |-
             ## Network access (set by the platform)
 
@@ -294,7 +295,7 @@ tests:
         name: ""
     asserts:
       - notExists:
-          path: spec.template.modelConfig
+          path: spec.template.inline.modelConfig
 
   - it: renders no modelConfig when modelConfig.name is unset
     set:
@@ -302,7 +303,7 @@ tests:
         name: null
     asserts:
       - notExists:
-          path: spec.template.modelConfig
+          path: spec.template.inline.modelConfig
 
   - it: refuses a modelConfig.name that is not a Kubernetes object name
     set:
@@ -318,7 +319,7 @@ tests:
         name: claude-sonnet
     asserts:
       - equal:
-          path: spec.template.modelConfig.name
+          path: spec.template.inline.modelConfig.name
           value: claude-sonnet
 
   # the Harness: referenced by name, never selected by label
@@ -351,7 +352,7 @@ tests:
           path: spec.harnessRef.name
           value: kagent
       - equal:
-          path: spec.template.harnessRef.name
+          path: spec.template.inline.harnessRef.name
           value: other
 
   # labels and annotations: the cross-repo contract
@@ -500,7 +501,7 @@ tests:
             commit: 0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef
     asserts:
       - equal:
-          path: spec.template.skills
+          path: spec.template.inline.skills
           value:
             - name: runbooks
               source:
@@ -526,7 +527,7 @@ tests:
             commit: 0123456789abcdef0123456789abcdef01234567
     asserts:
       - notExists:
-          path: spec.template.skills[0].source.git.credentialRef
+          path: spec.template.inline.skills[0].source.git.credentialRef
 
   # private skill repositories: one credential fans out to every git skill
   - it: renders credentialRef {name, key token} on every git skill and none on OCI skills with skillsGitAuthSecretRef.name
@@ -547,7 +548,7 @@ tests:
             commit: 0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef
     asserts:
       - equal:
-          path: spec.template.skills
+          path: spec.template.inline.skills
           value:
             - name: runbooks
               source:
@@ -745,7 +746,7 @@ tests:
             - k8s
     asserts:
       - equal:
-          path: spec.template.plugins
+          path: spec.template.inline.plugins
           value:
             - source:
                 git:
@@ -760,7 +761,7 @@ tests:
               skills:
                 - k8s
       - notExists:
-          path: spec.template.skills
+          path: spec.template.inline.skills
 
   - it: fans the git credential out to every git plugin and none of the OCI plugins
     set:
@@ -777,12 +778,12 @@ tests:
             - k8s
     asserts:
       - equal:
-          path: spec.template.plugins[0].source.git.credentialRef
+          path: spec.template.inline.plugins[0].source.git.credentialRef
           value:
             name: kagent-skills-token
             key: token
       - notExists:
-          path: spec.template.plugins[1].source.credentialRef
+          path: spec.template.inline.plugins[1].source.credentialRef
 
   - it: refuses a plain http git plugin when skillsGitAuthSecretRef.name is set, naming the entry
     set:
@@ -851,7 +852,7 @@ tests:
           path: plugins/review
     asserts:
       - equal:
-          path: spec.template.plugins
+          path: spec.template.inline.plugins
           value:
             - source:
                 git:
@@ -866,7 +867,7 @@ tests:
           skills: []
     asserts:
       - equal:
-          path: spec.template.plugins
+          path: spec.template.inline.plugins
           value:
             - source:
                 oci: registry.example.io/plugins/sre@sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855
@@ -967,7 +968,7 @@ tests:
           - call_tool
     asserts:
       - equal:
-          path: spec.template.tools[0].mcp.tools
+          path: spec.template.inline.tools[0].mcp.tools
           value:
             - list_tools
             - call_tool
@@ -995,19 +996,19 @@ tests:
               name: reviewer
     asserts:
       - lengthEqual:
-          path: spec.template.tools
+          path: spec.template.inline.tools
           count: 3
       - equal:
-          path: spec.template.tools[0].mcp.server.name
+          path: spec.template.inline.tools[0].mcp.server.name
           value: demo
       - equal:
-          path: spec.template.tools[1].mcp.server.name
+          path: spec.template.inline.tools[1].mcp.server.name
           value: github
       - equal:
-          path: spec.template.tools[1].mcp.requireApproval
+          path: spec.template.inline.tools[1].mcp.requireApproval
           value: true
       - equal:
-          path: spec.template.tools[2].subAgent.templateRef.name
+          path: spec.template.inline.tools[2].subAgent.templateRef.name
           value: reviewer
 
   - it: renders no tools at all for exactly ["preset:none"]
@@ -1016,7 +1017,7 @@ tests:
         - preset:none
     asserts:
       - notExists:
-          path: spec.template.tools
+          path: spec.template.inline.tools
 
   - it: renders only the extraTools for ["preset:none"] with extraTools
     set:
@@ -1029,10 +1030,10 @@ tests:
               name: github
     asserts:
       - lengthEqual:
-          path: spec.template.tools
+          path: spec.template.inline.tools
           count: 1
       - equal:
-          path: spec.template.tools[0].mcp.server.name
+          path: spec.template.inline.tools[0].mcp.server.name
           value: github
 
   - it: keeps the muster binding when preset:none is combined with other selectors
@@ -1042,7 +1043,7 @@ tests:
         - tool:x_mcp-kubernetes_get_pods
     asserts:
       - equal:
-          path: spec.template.tools[0].mcp.server.name
+          path: spec.template.inline.tools[0].mcp.server.name
           value: demo
 
   - it: renders no muster binding when muster is disabled
@@ -1053,7 +1054,7 @@ tests:
         enabled: false
     asserts:
       - notExists:
-          path: spec.template.tools
+          path: spec.template.inline.tools
 
   # extraAgentSpec
   - it: deep-merges extraAgentSpec over the curated template, the escape hatch winning
@@ -1066,13 +1067,13 @@ tests:
             - name: runbook-index
     asserts:
       - equal:
-          path: spec.template.modelConfig.name
+          path: spec.template.inline.modelConfig.name
           value: other-model
       - equal:
-          path: spec.template.promptTemplate.dataSources[0].name
+          path: spec.template.inline.promptTemplate.dataSources[0].name
           value: runbook-index
       - equal:
-          path: spec.template.systemPrompt
+          path: spec.template.inline.systemPrompt
           value: You are a helpful agent.
 
   # removed 0.x values: the schema refuses every one of them
@@ -1270,26 +1271,31 @@ tests:
             promptTemplate: "Summarise {conversation_history}"
     asserts:
       - notExists:
-          path: spec.template.context
+          path: spec.template.inline.context
 
-  # egress: Agent.spec.egress, HTTP(S) and tls:// origins beyond what the revision compiles
-  - it: renders no spec.egress by default
+  # egress: agent.egress, HTTP(S) and tls:// origins beyond what the revision
+  # compiles, as the EgressPolicy <agent>-egress (egresspolicy_test.yaml) the
+  # Agent references last; kagent 2.0 has no spec.egress
+  - it: renders no spec.egress and no egress policy reference by default
     asserts:
       - notExists:
           path: spec.egress
+      - notExists:
+          path: spec.egressPolicyRefs
 
-  - it: renders agent.egress as spec.egress
+  - it: references the EgressPolicy of agent.egress and renders no spec.egress
     set:
       agent:
         egress:
           - https://github.com:443
           - https://*.githubusercontent.com
     asserts:
-      - equal:
+      - notExists:
           path: spec.egress
+      - equal:
+          path: spec.egressPolicyRefs
           value:
-            - https://github.com:443
-            - https://*.githubusercontent.com
+            - name: demo-egress
 
   - it: refuses an egress entry that is not an HTTP(S) origin through the values schema
     set:
@@ -1317,21 +1323,6 @@ tests:
     asserts:
       - failedTemplate:
           errorPattern: 'agent[./]egress'
-
-  - it: renders tls:// egress origins next to HTTP(S) ones
-    set:
-      agent:
-        egress:
-          - https://github.com:443
-          - tls://db.example.com:5432
-          - tls://*.kafka.example.com:9093
-    asserts:
-      - equal:
-          path: spec.egress
-          value:
-            - https://github.com:443
-            - tls://db.example.com:5432
-            - tls://*.kafka.example.com:9093
 
   - it: refuses a tls:// egress origin without a port through the values schema
     set:
@@ -1394,7 +1385,7 @@ tests:
       - notExists:
           path: spec.egressPolicyRefs
 
-  - it: renders agent.egressPolicyRefs as spec.egressPolicyRefs names next to spec.egress
+  - it: renders agent.egressPolicyRefs as spec.egressPolicyRefs names before the agent.egress policy
     set:
       agent:
         egress:
@@ -1408,10 +1399,50 @@ tests:
           value:
             - name: github
             - name: go-modules
+            - name: demo-egress
+
+  - it: renders agent.egressPolicyRefs alone without agent.egress
+    set:
+      agent:
+        egressPolicyRefs:
+          - github
+    asserts:
       - equal:
-          path: spec.egress
+          path: spec.egressPolicyRefs
           value:
-            - https://example.com
+            - name: github
+
+  - it: refuses an agent.egressPolicyRefs name that is the agent.egress policy
+    set:
+      agent:
+        egress:
+          - https://example.com
+        egressPolicyRefs:
+          - demo-egress
+    asserts:
+      - failedTemplate:
+          errorPattern: 'agent.egressPolicyRefs names "demo-egress", the EgressPolicy this chart renders from agent.egress'
+
+  - it: refuses 16 agent.egressPolicyRefs names next to agent.egress
+    set:
+      agent:
+        egress:
+          - https://example.com
+        egressPolicyRefs: [p01, p02, p03, p04, p05, p06, p07, p08, p09, p10, p11, p12, p13, p14, p15, p16]
+    asserts:
+      - failedTemplate:
+          errorPattern: 'agent.egressPolicyRefs has 16 names and agent.egress takes one more'
+
+  - it: renders 15 agent.egressPolicyRefs names next to agent.egress
+    set:
+      agent:
+        egress:
+          - https://example.com
+        egressPolicyRefs: [p01, p02, p03, p04, p05, p06, p07, p08, p09, p10, p11, p12, p13, p14, p15]
+    asserts:
+      - lengthEqual:
+          path: spec.egressPolicyRefs
+          count: 16
 
   - it: refuses an empty EgressPolicy name through the values schema
     set:

@@ -32,6 +32,6 @@ def test_chat_only_agent_reaches_ready_without_a_remotemcpserver(kube: Kube, rel
     assert agent
     assert agent["spec"]["harnessRef"] == {"name": HARNESS}
     assert agent["metadata"]["annotations"]["ui.giantswarm.io/display-name"] == "ATS Chat-only Agent"
-    assert "tools" not in agent["spec"]["template"], agent["spec"]["template"]
+    assert "tools" not in agent["spec"]["template"]["inline"], agent["spec"]["template"]["inline"]
     assert remote_mcp_server(kube, RELEASE) is None
     logger.info("%s Ready on %s without a RemoteMCPServer", RELEASE, HARNESS)
