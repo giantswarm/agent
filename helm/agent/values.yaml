@@ -287,6 +287,18 @@ muster:
     # `kagent.dev/discovery: disabled` and the agent resolves its tools at run
     # time as the signed-in person. Turn on only for a muster without OAuth.
     enabled: false
+  # -- The Actor's JWT on calls to muster (kagent 2.0, RemoteMCPServer
+  # spec.actorJwt): the egress gateway adds it as `Authorization: Bearer`, and
+  # muster serves the call as the person the Session's binding names.
+  actorJwt:
+    # @schema type:array;item:string
+    # -- The audiences of the token, muster's own (muster's
+    # `credentialProvider.actorBearer` audience). Empty renders no
+    # spec.actorJwt.
+    audiences: []
+    # @schema type:[integer, null]
+    # -- The token's lifetime in seconds; null takes kagent's default.
+    expirationSeconds: null
 
 # @schema type:[array, null];itemRef:tool.schema.json;minItems:1;maxItems:32
 # -- (list) The tools the agent is composed with, 1 to 32 items; replaces
