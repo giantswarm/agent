@@ -11,20 +11,26 @@ this chart, so the ``runtime`` fixture brings it up, in this order, idempotent:
   1. the preflight — the apiserver serves certificates.k8s.io/v1beta1 (a
      cluster without the gates fails here, with the reason, instead of at the
      first worker pod);
-  2. the Agent Substrate bootstrap the substrate chart mounts but does not
+  2. the Agent Substrate bootstrap the Substrate charts mount but do not
      render (substrate-bootstrap.yaml, a Job: the CA pools the
      podcertificate-controller signs from, the JWT authority and CA pool
      ate-api-server mints actor identities from, the derived trust anchor, the
-     CA pool atenet-egress mints the actors' TLS leaves from and
-     ate-api-server's authentication config), then the substrate chart of the
-     Giant Swarm line into ate-system with its bundled database and snapshot
-     store (values-substrate.yaml);
-  3. the kagent chart of the Giant Swarm line into the kagent namespace with
-     Substrate wiring, its WorkerPool of gVisor workers, a dev database
-     (kagent-postgres.yaml, applied first),
-     the default ModelConfig with a placeholder provider key and no UI
+     CA pool atenet-egress mints the actors' TLS leaves from,
+     ate-api-server's authentication config and the snapshot store's
+     credentials for atelet);
+  3. the dev database both releases use (postgres.yaml: one PostgreSQL in the
+     kagent namespace and the owner and read/write connection-string Secrets
+     each chart reads);
+  4. the Substrate charts of the Giant Swarm line, in `kagent install`'s
+     order: substrate-podcert into podcertificate-controller-system,
+     substrate-atelet into ate-system (values-substrate-atelet.yaml), then
+     substrate into ate-system with its snapshot store
+     (values-substrate.yaml);
+  5. the kagent chart of the Giant Swarm line into the kagent namespace with
+     Substrate wiring, its WorkerPool of gVisor workers, the default
+     ModelConfig with a placeholder provider key and no UI
      (values-kagent.yaml);
-  4. the platform Harness — the Go ADK runtime image by digest, the WorkerPool
+  6. the platform Harness — the Go ADK runtime image by digest, the WorkerPool
      and the snapshot location. The Harness admits nothing: an Agent names the
      Harness it runs on (spec.harnessRef.name, the chart's `agent.harness`).
 
@@ -36,9 +42,11 @@ called: Ready means compiled and bootable. ``wait_agent_ready`` is the one
 wait, and it fails fast with the controller's or Substrate's reason instead of
 sitting out the timeout: a Harness that does not exist (ResolvedRefs=False
 ReferenceResolutionFailed), a compatibility failure, a golden boot the
-controller gave up on (Ready=False ActorTemplateFailed with Substrate's
-message: a Harness image the registry refuses surfaces the registry's answer,
-test_fail_fast.py asserts it), or a WorkerPool with no ready worker.
+controller cannot repair (Ready=False ActorTemplateRejected or
+ActorTemplateConflict), or a WorkerPool with no ready worker. A failed golden
+boot is started over with a backoff (Ready=False ActorTemplateRetrying naming
+Substrate's reason: a Harness image the registry refuses is named on the first
+attempt, test_fail_fast.py asserts it) and the wait keeps waiting on it.
 
 Pins. The two lines are named once each below (KAGENT_LINE, SUBSTRATE_LINE);
 the Harness image is the Go ADK image of the kagent line's release BY DIGEST
@@ -92,27 +100,31 @@ DISCOVERY_LABEL = "kagent.dev/discovery"
 # Pins — the two lines the runtime comes from. Bump procedure: .ats/main.yaml.
 # ---------------------------------------------------------------------------
 
-# The kagent line (giantswarm/kagent-upstream), a release tag `vX.Y.Z` without
-# the `v`: the kagent chart and the controller image carry this version.
-KAGENT_LINE = "1.34.0"
+# The kagent line (giantswarm/kagent-upstream), a release tag `vX.Y.Z` or
+# `vX.Y.Z-rc.N` without the `v`: the kagent chart and the controller image
+# carry this version.
+KAGENT_LINE = "2.0.0-rc.3"
 KAGENT_CHARTS = "oci://gsoci.azurecr.io/giantswarm/kagent/helm"
 # The Go ADK runtime image of that release, by digest — the image index digest
 # `crane digest gsoci.azurecr.io/giantswarm/kagent/golang-adk:<KAGENT_LINE>`
 # reports. Renovate moves it with KAGENT_LINE (renovate-custom.json5).
-HARNESS_IMAGE = "gsoci.azurecr.io/giantswarm/kagent/golang-adk@sha256:4b36e9d48454a794eb62796bbc532c98ce8ddaca6568dc38c3ff40159f871731"
+HARNESS_IMAGE = "gsoci.azurecr.io/giantswarm/kagent/golang-adk@sha256:218fd376108bc3bfbd08fd4a2478557a9022251b68a191e7307262e308528ae8"
 # The Substrate line (giantswarm/substrate), a release tag without the `v`: the
-# substrate chart, its control-plane images and the gVisor worker image.
-SUBSTRATE_LINE = "1.18.0"
+# substrate, substrate-podcert and substrate-atelet charts, their images and
+# the gVisor worker image.
+SUBSTRATE_LINE = "2.0.0-rc.2"
 SUBSTRATE_CHARTS = "oci://gsoci.azurecr.io/giantswarm/substrate/helm"
-WORKER_IMAGE = f"gsoci.azurecr.io/giantswarm/substrate/ateom-gvisor:{SUBSTRATE_LINE}"
+WORKER_IMAGE = f"gsoci.azurecr.io/giantswarm/substrate/ateworker-gvisor:{SUBSTRATE_LINE}"
 
 # ---------------------------------------------------------------------------
-# The runtime's shape (the meta chart's names: agent-platform 4.x).
+# The runtime's shape (the meta chart's names: agent-platform 5.x).
 # ---------------------------------------------------------------------------
 
 SUBSTRATE_NAMESPACE = "ate-system"
 PODCERT_NAMESPACE = "podcertificate-controller-system"
 SUBSTRATE_RELEASE = "substrate"
+PODCERT_RELEASE = "substrate-podcert"
+ATELET_RELEASE = "substrate-atelet"
 KAGENT_NAMESPACE = "kagent"
 KAGENT_RELEASE = "kagent"
 HARNESS = "kagent"
@@ -124,9 +136,13 @@ SANDBOX_CONFIG = "gvisor-default"
 BOOTSTRAP_MANIFEST = ATS_DIR / "substrate-bootstrap.yaml"
 BOOTSTRAP_JOB = "substrate-bootstrap"
 SUBSTRATE_VALUES = ATS_DIR / "values-substrate.yaml"
+ATELET_VALUES = ATS_DIR / "values-substrate-atelet.yaml"
 KAGENT_VALUES = ATS_DIR / "values-kagent.yaml"
-KAGENT_DATABASE_MANIFEST = ATS_DIR / "kagent-postgres.yaml"
-KAGENT_DATABASE = "kagent-postgresql"
+DATABASE_MANIFEST = ATS_DIR / "postgres.yaml"
+DATABASE = "kagent-postgresql"
+# ate-api-server admits the Substrate API calls of pods in namespaces with
+# this label (the substrate chart's NetworkPolicy ate-api-server).
+API_ACCESS_LABEL = "ate.dev/api-access"
 
 # Budgets. The runtime comes up once per cluster (the functional scenario finds
 # it installed); a golden boot pulls the Go ADK image into the worker the first
@@ -145,9 +161,12 @@ NO_READY_WORKER_GRACE_S = 45
 # problem, reported as such.
 MISSING_HARNESS_TIMEOUT_S = 120
 
-# ActorTemplatePending is the golden boot still running. Every other False
-# Ready reason is terminal.
-READY_PENDING_REASONS = ("ActorTemplatePending",)
+# Ready reasons the controller retries on its own: ActorTemplatePending is the
+# golden boot still running, ActorTemplateRetrying a failed golden boot the
+# controller starts over with a backoff (the message names Substrate's reason
+# and the retry), RuntimePreparationFailed a Substrate call that failed with
+# the code alone. Every other False Ready reason is terminal.
+READY_PENDING_REASONS = ("ActorTemplatePending", "ActorTemplateRetrying", "RuntimePreparationFailed")
 
 
 class FailFast(AssertionError):
@@ -281,7 +300,6 @@ class Helm:
         version: Optional[str] = None,
         wait: bool = True,
         timeout: str = INSTALL_TIMEOUT,
-        take_ownership: bool = False,
     ) -> float:
         """`helm upgrade --install`; returns the wall-clock seconds, fails the
         test with Helm's output when the install fails."""
@@ -294,8 +312,6 @@ class Helm:
             args += ["--set", s]
         if wait:
             args.append("--wait")
-        if take_ownership:
-            args.append("--take-ownership")
         started = time.monotonic()
         r = self._run(*args)
         elapsed = time.monotonic() - started
@@ -364,19 +380,30 @@ def bootstrap_substrate(kube: Kube) -> None:
     logger.info("bootstrap: %s", kube.cmd(["-n", SUBSTRATE_NAMESPACE, "logs", f"job/{BOOTSTRAP_JOB}", "-c", "kubectl", "--tail=20"], check=False).stdout.strip())
 
 
+def install_database(kube: Kube) -> None:
+    """The dev PostgreSQL and the connection-string Secrets both charts read
+    (postgres.yaml); the kagent namespace is labelled for the Substrate API."""
+    kube.ensure_namespace(KAGENT_NAMESPACE)
+    kube.cmd(["label", "--overwrite", "namespace", KAGENT_NAMESPACE, f"{API_ACCESS_LABEL}=true"])
+    kube.cmd(["apply", "-f", str(DATABASE_MANIFEST)])
+    r = kube.cmd(["-n", KAGENT_NAMESPACE, "rollout", "status", f"deployment/{DATABASE}", "--timeout=5m"], check=False)
+    assert r.returncode == 0, f"the database {DATABASE} did not become ready:\n{r.stdout}\n{r.stderr}"
+
+
 def install_substrate(kube: Kube, helm: Helm) -> None:
     if helm.deployed_version(SUBSTRATE_RELEASE, SUBSTRATE_NAMESPACE) == SUBSTRATE_LINE:
         logger.info("substrate %s already deployed in %s", SUBSTRATE_LINE, SUBSTRATE_NAMESPACE)
         return
     started = time.monotonic()
     try:
-        # --take-ownership: the chart renders the podcertificate-controller-system
-        # Namespace the bootstrap had to create first (the pools live in it).
-        helm.install(SUBSTRATE_RELEASE, f"{SUBSTRATE_CHARTS}/substrate", SUBSTRATE_NAMESPACE, values=[SUBSTRATE_VALUES], version=SUBSTRATE_LINE, take_ownership=True)
+        helm.install(PODCERT_RELEASE, f"{SUBSTRATE_CHARTS}/substrate-podcert", PODCERT_NAMESPACE, version=SUBSTRATE_LINE)
+        # atelet rolls out before the substrate release, as `kagent install` does.
+        helm.install(ATELET_RELEASE, f"{SUBSTRATE_CHARTS}/substrate-atelet", SUBSTRATE_NAMESPACE, values=[ATELET_VALUES], version=SUBSTRATE_LINE)
+        helm.install(SUBSTRATE_RELEASE, f"{SUBSTRATE_CHARTS}/substrate", SUBSTRATE_NAMESPACE, values=[SUBSTRATE_VALUES], version=SUBSTRATE_LINE)
     except AssertionError:
         dump_substrate(kube)
         raise
-    TIMINGS.record(f"substrate {SUBSTRATE_LINE} installed (ate-api-server, ate-controller, atelet, atenet, postgres, rustfs)", time.monotonic() - started)
+    TIMINGS.record(f"substrate {SUBSTRATE_LINE} installed (podcert, atelet, ate-api-server, ate-controller, atenet, rustfs)", time.monotonic() - started)
     assert kube.get("sandboxconfigs.ate.dev", SANDBOX_CONFIG), f"substrate installed but SandboxConfig {SANDBOX_CONFIG} is missing; WorkerPools name it"
 
 
@@ -386,18 +413,12 @@ def install_kagent(kube: Kube, helm: Helm) -> None:
         return
     started = time.monotonic()
     try:
-        # The chart bundles no database: the controller needs the Secret
-        # kagent-postgres and a database behind it before it starts.
-        kube.ensure_namespace(KAGENT_NAMESPACE)
-        kube.cmd(["-n", KAGENT_NAMESPACE, "apply", "-f", str(KAGENT_DATABASE_MANIFEST)])
-        r = kube.cmd(["-n", KAGENT_NAMESPACE, "rollout", "status", f"deployment/{KAGENT_DATABASE}", "--timeout=5m"], check=False)
-        assert r.returncode == 0, f"the kagent database {KAGENT_DATABASE} did not become ready:\n{r.stdout}\n{r.stderr}"
         helm.install(KAGENT_RELEASE, f"{KAGENT_CHARTS}/kagent", KAGENT_NAMESPACE, values=[KAGENT_VALUES],
                      sets=[f"substrateWorkerPool.workerImage={WORKER_IMAGE}"], version=KAGENT_LINE)
     except AssertionError:
         dump_kagent(kube)
         raise
-    TIMINGS.record(f"kagent {KAGENT_LINE} installed (controller, postgres, WorkerPool {WORKER_POOL})", time.monotonic() - started)
+    TIMINGS.record(f"kagent {KAGENT_LINE} installed (controller, WorkerPool {WORKER_POOL})", time.monotonic() - started)
 
 
 def worker_pool_ready(kube: Kube, name: str, namespace: str = KAGENT_NAMESPACE) -> int:
@@ -423,8 +444,9 @@ def wait_worker_pool(kube: Kube, name: str = WORKER_POOL, timeout: float = WORKE
 
 
 def harness_object(name: str, image: str = HARNESS_IMAGE, worker_pool: str = WORKER_POOL, namespace: str = KAGENT_NAMESPACE) -> Dict[str, Any]:
-    """The platform Harness (what the connectivity chart of agent-platform
-    renders). It admits nothing: an Agent names it in spec.harnessRef."""
+    """The platform's kagent Harness: the Go ADK runtime image by digest, the
+    WorkerPool and the snapshot location. It admits nothing: an Agent names it
+    in spec.harnessRef."""
     return {
         "apiVersion": API_VERSION,
         "kind": "Harness",
@@ -432,7 +454,6 @@ def harness_object(name: str, image: str = HARNESS_IMAGE, worker_pool: str = WOR
         "spec": {
             "kagent": {},
             "workload": {"image": image},
-            "env": [{"name": "KAGENT_PROPAGATE_TOKEN", "value": "true"}],
             "substrate": {"workerPoolRef": {"name": worker_pool}, "snapshotPolicy": {"location": SNAPSHOT_LOCATION}},
         },
     }
@@ -442,6 +463,7 @@ def ensure_runtime(kube: Kube, helm: Helm) -> None:
     assert_pins_match_ats_config()
     preflight(kube)
     bootstrap_substrate(kube)
+    install_database(kube)
     install_substrate(kube, helm)
     install_kagent(kube, helm)
     wait_worker_pool(kube)
@@ -453,7 +475,9 @@ def ensure_runtime(kube: Kube, helm: Helm) -> None:
 
 def dump_substrate(kube: Kube) -> None:
     kube.dump([f"-n {SUBSTRATE_NAMESPACE} get pods -o wide", f"-n {PODCERT_NAMESPACE} get pods -o wide",
+               f"-n {PODCERT_NAMESPACE} logs deployment/podcertificate-controller --tail=40",
                f"-n {SUBSTRATE_NAMESPACE} get events --sort-by=.lastTimestamp", f"-n {SUBSTRATE_NAMESPACE} logs deployment/ate-controller --tail=80",
+               f"-n {SUBSTRATE_NAMESPACE} logs deployment/ate-api-server --tail=80",
                f"-n {SUBSTRATE_NAMESPACE} logs daemonset/atelet --tail=80"])
 
 
@@ -485,9 +509,9 @@ def describe(c: Dict[str, Any]) -> str:
 
 def terminal_failure(status: Dict[str, Any]) -> Optional[str]:
     """A False condition the controller will not retry: ResolvedRefs or
-    Compatible, or Ready for a reason other than a golden boot still
-    running. ActorTemplateFailed carries Substrate's own message (an invalid
-    template, a skill that cannot be materialised)."""
+    Compatible, or Ready for a reason other than a golden boot still running
+    or being started over (ActorTemplateRejected: Substrate refused the
+    compiled template; ActorTemplateConflict: an immutable template differs)."""
     for c in status.get("conditions") or []:
         if c.get("status") != "False":
             continue
@@ -665,7 +689,7 @@ def runtime(kube: Kube, helm: Helm) -> None:
     chart; a no-op on a cluster that already runs them (the functional scenario)."""
     started = time.monotonic()
     ensure_runtime(kube, helm)
-    TIMINGS.record("runtime (bootstrap, substrate, kagent, WorkerPool, Harness)", time.monotonic() - started)
+    TIMINGS.record("runtime (bootstrap, database, substrate, kagent, WorkerPool, Harness)", time.monotonic() - started)
 
 
 @pytest.fixture

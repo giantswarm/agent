@@ -1,25 +1,48 @@
 # Values of the substrate release the ATS runtime installs into ate-system
 # (conftest.py install_substrate; the chart version is SUBSTRATE_LINE there).
-# The chart's own shape with its bundled control-plane database and the
-# in-cluster snapshot store (the same knobs a kind lab uses); the CA/JWT pools,
-# the trust anchor and ate-api-server's authentication config are created by
+# The settings `kagent install` gives the same chart, reduced to one atespace:
+# the substrate-podcert and substrate-atelet releases are installed beside it,
+# the control-plane database is the one postgres.yaml deploys, and the
+# in-cluster snapshot store is the chart's RustFS. The CA/JWT pools, the trust
+# anchor and ate-api-server's authentication config are created by
 # substrate-bootstrap.yaml before the install. Sized for the CI executor.
 #
 # The namespaces exist before the chart (the pools live in them), so the chart
-# renders no Namespace of its own for the release; the podcertificate-controller
-# one it does render is taken over (`helm install --take-ownership`).
+# renders no Namespace of its own.
 createNamespace: false
 
+# Must match the substrate-atelet release's (values-substrate-atelet.yaml).
+# PerTemplateSnapshotLocation lets the Harness name its own snapshot location.
+preview:
+  - PerTemplateSnapshotLocation
+  - GoldenEgressPolicy
+
+ateApi:
+  authorization:
+    # The kagent controller creates the atespaces, so it is a bootstrap owner
+    # by its pod identity (controller.substrateClientCertificate in
+    # values-kagent.yaml).
+    bootstrapOwners:
+      - spiffe://cluster.local/ns/kagent/sa/kagent-controller
+
+atenetRouter:
+  ingressAllowedSPIFFEIDs:
+    - spiffe://cluster.local/ns/kagent/sa/kagent-controller
+
+credentialProvider:
+  namespacePolicies:
+    - atespace: kagent
+      allowedNamespaces: [kagent]
+
+# The database postgres.yaml deploys: the chart's default Secret references,
+# and the login, which owns the database, as both roles.
 postgres:
-  enabled: true
-  storageSize: 1Gi
-  resources:
-    requests:
-      cpu: 100m
-      memory: 256Mi
-    limits:
-      cpu: "1"
-      memory: 1Gi
+  ownerRole: postgres
+  readWriteRole: postgres
+
+# atelet runs from the substrate-atelet release.
+atelet:
+  enabled: false
 
 rustfs:
   enabled: true
