@@ -37,11 +37,8 @@ wait, and it fails fast with the controller's or Substrate's reason instead of
 sitting out the timeout: a Harness that does not exist (ResolvedRefs=False
 ReferenceResolutionFailed), a compatibility failure, a golden boot the
 controller gave up on (Ready=False ActorTemplateFailed with Substrate's
-message), or a WorkerPool with no ready worker. A crashed golden boot is
-started over within the controller's budget (Ready=False ActorTemplateRetrying
-quoting the crash: a Harness image the registry refuses surfaces the registry's
-answer on the first attempt, test_fail_fast.py asserts it) and the wait keeps
-waiting on it.
+message: a Harness image the registry refuses surfaces the registry's answer,
+test_fail_fast.py asserts it), or a WorkerPool with no ready worker.
 
 Pins. The two lines are named once each below (KAGENT_LINE, SUBSTRATE_LINE);
 the Harness image is the Go ADK image of the kagent line's release BY DIGEST
@@ -97,15 +94,15 @@ DISCOVERY_LABEL = "kagent.dev/discovery"
 
 # The kagent line (giantswarm/kagent-upstream), a release tag `vX.Y.Z` without
 # the `v`: the kagent chart and the controller image carry this version.
-KAGENT_LINE = "1.28.0"
+KAGENT_LINE = "1.34.0"
 KAGENT_CHARTS = "oci://gsoci.azurecr.io/giantswarm/kagent/helm"
 # The Go ADK runtime image of that release, by digest — the image index digest
 # `crane digest gsoci.azurecr.io/giantswarm/kagent/golang-adk:<KAGENT_LINE>`
 # reports. Renovate moves it with KAGENT_LINE (renovate-custom.json5).
-HARNESS_IMAGE = "gsoci.azurecr.io/giantswarm/kagent/golang-adk@sha256:f3fa69804a9517027018c80fc9ed3bcce75af4ce62095853621869009ecc60b3"
+HARNESS_IMAGE = "gsoci.azurecr.io/giantswarm/kagent/golang-adk@sha256:4b36e9d48454a794eb62796bbc532c98ce8ddaca6568dc38c3ff40159f871731"
 # The Substrate line (giantswarm/substrate), a release tag without the `v`: the
 # substrate chart, its control-plane images and the gVisor worker image.
-SUBSTRATE_LINE = "1.17.5"
+SUBSTRATE_LINE = "1.18.0"
 SUBSTRATE_CHARTS = "oci://gsoci.azurecr.io/giantswarm/substrate/helm"
 WORKER_IMAGE = f"gsoci.azurecr.io/giantswarm/substrate/ateom-gvisor:{SUBSTRATE_LINE}"
 
@@ -148,11 +145,9 @@ NO_READY_WORKER_GRACE_S = 45
 # problem, reported as such.
 MISSING_HARNESS_TIMEOUT_S = 120
 
-# Ready reasons the controller retries on its own: ActorTemplatePending is the
-# golden boot still running, ActorTemplateRetrying a crashed golden boot the
-# controller starts over within its budget (six boots; the message quotes the
-# crash and the attempt). Every other False Ready reason is terminal.
-READY_PENDING_REASONS = ("ActorTemplatePending", "ActorTemplateRetrying")
+# ActorTemplatePending is the golden boot still running. Every other False
+# Ready reason is terminal.
+READY_PENDING_REASONS = ("ActorTemplatePending",)
 
 
 class FailFast(AssertionError):
@@ -490,10 +485,9 @@ def describe(c: Dict[str, Any]) -> str:
 
 def terminal_failure(status: Dict[str, Any]) -> Optional[str]:
     """A False condition the controller will not retry: ResolvedRefs or
-    Compatible, or Ready for a reason other than a golden boot still running
-    or being started over. ActorTemplateFailed carries Substrate's own message
-    (an invalid template, a boot budget spent on a skill that cannot be
-    materialised)."""
+    Compatible, or Ready for a reason other than a golden boot still
+    running. ActorTemplateFailed carries Substrate's own message (an invalid
+    template, a skill that cannot be materialised)."""
     for c in status.get("conditions") or []:
         if c.get("status") != "False":
             continue
