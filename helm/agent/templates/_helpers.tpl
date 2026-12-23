@@ -180,7 +180,7 @@ offending value.
     {{- fail (printf "tools selector %q is invalid: expected preset:<name>, server:<name>, workflow:<name> or tool:<name> (exact name, no whitespace or commas)" $sel) -}}
   {{- end -}}
   {{- if has $sel $selectors -}}
-    {{- fail (printf "tools selector %q is listed more than once: a selector appears once, with or without a setting" $sel) -}}
+    {{- fail (printf "tools selector %q is listed more than once: remove the repeated entry, a selector appears once, with or without a setting" $sel) -}}
   {{- end -}}
   {{- $selectors = append $selectors $sel -}}
 {{- end -}}
@@ -190,7 +190,7 @@ offending value.
 {{- end -}}
 {{- if has "preset:none" $selectors -}}
   {{- if gt (len $selectors) 1 -}}
-    {{- fail "tools: preset:none cannot be combined with other entries: a chat-only agent declares tools: [\"preset:none\"]" -}}
+    {{- fail "tools: preset:none cannot be combined with other entries: remove it to keep the others, a chat-only agent declares tools: [\"preset:none\"]" -}}
   {{- end -}}
   {{- if $settings -}}
     {{- fail "tools: preset:none cannot carry a setting (Allow, Ask or Block) and takes no toolApproval: a chat-only agent has no tools to approve" -}}

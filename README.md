@@ -441,7 +441,8 @@ revision. Chart 2.x does not know `tools`: change the values together with the
 chart version.
 
 Upgrading by hand, export the release's values (`helm get values <release> -o
-yaml`), rename the keys in the file and run `helm upgrade --reset-values -f
+yaml`), rename the keys in the file, remove repeated selectors and `preset:none`
+beside others (it selected nothing there), and run `helm upgrade --reset-values -f
 <file>`. `--reuse-values` and `--reset-then-reuse-values` bring the removed keys
 back.
 
