@@ -204,7 +204,7 @@ tests:
           errorPattern: requireApproval
 
   # The template's own refusal (schema skipped) is pinned by
-  # `make helm-require-approval-test`: helm-unittest validates the schema
+  # `make helm-removed-values-test`: helm-unittest validates the schema
   # first, whose message would satisfy any pattern here.
 
   # schema
