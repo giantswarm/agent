@@ -423,7 +423,7 @@ while kagent is on 1.x. Value by value:
 | `extraAgentSpec` | unchanged | deep-merges into `spec.template.inline` |
 | `toolset` | **removed**, use `tools` | the same selectors, each once, and `preset:none` only alone and without `toolApproval`; a `null` list is left out |
 | `tools` unset | `["preset:default"]` | an agent that chose no tools gets the platform's default preset instead of everything the gateway exposes; write `["preset:full"]` to keep that. `null`, which 3.x rendered as everything too, fails the render. The agent-platform release must define the preset `default`: muster refuses the calls of an agent with an unknown preset |
-| `default` | **renamed** to `toolApproval` | the same settings and the same header |
+| `default` | **renamed** to `toolApproval` | the same settings and the same header; remove it beside `["preset:none"]`, where 3.x ignored it |
 | `context` | **removed** | it rendered nothing; compaction is the platform Harness's |
 | everything else | unchanged | the template fields move under `spec.template.inline` |
 

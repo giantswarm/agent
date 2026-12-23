@@ -127,10 +127,10 @@ offending value.
   {{- fail "muster.requireApproval was removed in agent chart 3.0: set toolApproval: Ask instead (muster asks a person before every tool call; agent-manager's migrate rewrites requireApproval: true to it). Remove the key, true or false" -}}
 {{- end -}}
 {{- if hasKey .Values "toolset" -}}
-  {{- fail "toolset was removed in agent chart 4.0: rename it to tools, which takes the same selectors" -}}
+  {{- fail "toolset was removed in agent chart 4.0: rename it to tools, which takes the same selectors, each once and preset:none only alone. Remove a null toolset" -}}
 {{- end -}}
 {{- if hasKey .Values "default" -}}
-  {{- fail "default was removed in agent chart 4.0: rename it to toolApproval, which takes the same settings" -}}
+  {{- fail "default was removed in agent chart 4.0: rename it to toolApproval, which takes the same settings. Remove it beside tools: [\"preset:none\"] or when it is null" -}}
 {{- end -}}
 {{- $items := .Values.tools -}}
 {{- $settings := false -}}
