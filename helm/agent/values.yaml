@@ -116,85 +116,6 @@ modelConfig:
   # spec.template.modelConfig: the Agent is not Ready until something sets one.
   name: ""
 
-# -- Kept for the values of existing releases; rendered into nothing. Context
-# compaction moved from the agent's template to the platform Harness
-# (kagent-dev/kagent#2790; Harness.spec.kagent.compaction, set by the platform
-# as kagent.harness.compaction), where it applies to every agent the Harness
-# admits. The kagent line from 1.1.0 has no spec.context on the AgentTemplate,
-# and a template that carries it is refused at admission. Everything under
-# this key is ignored.
-context:
-  # -- Compaction keeps the prompt bounded as a turn grows. Without it every
-  # tool result stays in the history verbatim and every later model call of
-  # the turn re-reads all of it: a status question that lists pods and events
-  # grows from 6 k to 60 k input tokens in ten calls, waits 9-19 s for the
-  # first token of every call after a large listing, and pays for the whole
-  # history on every call. The default is tail retention, the strategy that
-  # bounds a long tool loop: before a model call whose prompt has passed
-  # `tokenThreshold`, the runtime replaces everything but the last
-  # `eventRetentionSize` events and the turn's own question with one rolling
-  # summary (the previous summary is folded into the next, so the history is
-  # one summary plus a raw tail). A summary is a model call too — on the
-  # agent's own model unless `summarizer` names another — and it reads the
-  # events it replaces once, so a turn under the threshold pays nothing and a
-  # turn over it pays one summary per crossing instead of re-reading the
-  # whole history on every call; what leaves the raw tail survives only as
-  # the summary describes it (values and the registered tool names verbatim,
-  # per the runtime's default prompt).
-  compaction:
-    # @schema type:boolean
-    # -- Render spec.context.compaction. `false` renders no spec.context at
-    # all: the agent keeps every word of a long turn verbatim and pays for
-    # re-reading it.
-    enabled: true
-    # @schema type:[integer, null];minimum:1
-    # -- Prompt token count at which tail-retention compaction summarises the
-    # history before the next model call — the last model response's prompt
-    # tokens plus an estimate of what the turn appended since. 24 000 leaves
-    # room for a system prompt with skills and the muster meta-tools (~6 k)
-    # plus a few tool results, and sits under where the first-token wait of
-    # an uncached pass starts to cost seconds on the platform's models.
-    # Needs `eventRetentionSize`; unset with `compactionInterval` set leaves
-    # tail retention off.
-    tokenThreshold: 24000
-    # @schema type:[integer, null];minimum:1
-    # -- Most recent events kept verbatim when compaction fires; everything
-    # older is summarised. A tool exchange is two events (the model's call,
-    # the tool's result), so 4 keeps the last two exchanges raw — the results
-    # the agent is still working with; the turn's own question is always
-    # kept. Needs `tokenThreshold`.
-    eventRetentionSize: 4
-    # @schema type:[integer, null];minimum:1
-    # -- Sliding window: after every N completed turns of a conversation,
-    # summarise those turns as a whole (a second strategy, for long
-    # conversations of short turns; it never re-summarises, so it reduces
-    # growth without bounding it). Unset (the default) leaves it off. At
-    # least one of `tokenThreshold` and `compactionInterval` must be set.
-    # @default -- unset: no sliding window
-    compactionInterval:
-    # @schema type:[integer, null];minimum:0
-    # -- Already-compacted turns pulled back into the next window so
-    # consecutive summaries overlap; only with `compactionInterval`, and
-    # repeated text in the prompt is its price.
-    # @default -- unset
-    overlapSize:
-    # -- Who writes the summaries. Both empty (the default): the agent's own
-    # model with the runtime's default prompt.
-    summarizer:
-      # @schema type:string;maxLength:63;pattern:^$|^[a-z0-9]([-a-z0-9]*[a-z0-9])?$
-      # -- Name of a ModelConfig in the agent's namespace to summarise with —
-      # a cheaper or faster model than the agent's. Its credentials and egress
-      # join the agent's revision; a change to it recompiles the agent.
-      modelConfig: ""
-      # @schema type:string
-      # -- Replaces the runtime's default summarisation prompt; must contain
-      # `{conversation_history}`, which the runtime fills with the rendered
-      # events. The runtime appends its tool-name instruction, so summaries
-      # keep the namespaced tool names the agent calls by. A prompt that asks
-      # only for brevity loses the concrete values the default carries
-      # forward; keep that instruction.
-      promptTemplate: ""
-
 # @schema type:array;itemRef:skill.schema.json;maxItems:50
 # -- (list) Agent skills, each pinned to an immutable source the Harness
 # materialises for the agent. An entry is `{name, git: {url, commit}, path}` —
@@ -242,7 +163,7 @@ skillsGitAuthSecretRef:
   # contract and its failure modes: the README's "Private skill repositories".
   name: ""
 
-# -- The platform's muster MCP gateway. Unless the agent is chat-only (toolset
+# -- The platform's muster MCP gateway. Unless the agent is chat-only (`tools`
 # exactly `["preset:none"]`) or `enabled` is false, the chart renders a
 # RemoteMCPServer named after the agent that points at muster and carries the
 # toolset header, and binds it into the Agent's spec.template.tools.
@@ -302,48 +223,35 @@ muster:
     # -- The token's lifetime in seconds; null takes kagent's default.
     expirationSeconds: null
 
-# @schema type:[array, null];itemRef:tool.schema.json;minItems:1;maxItems:32
-# -- (list) The tools the agent is composed with, 1 to 32 items; replaces
-# `toolset`. An item is a selector (`preset:`, `server:`, `workflow:` or
+# @schema type:array;item:[string, object];itemRef:tool.schema.json;minItems:1;maxItems:128
+# -- (list) The tools the agent is composed with, 1 to 128 items. A list
+# replaces the default, nothing is added to it. An item is a selector that
+# muster resolves per request (`preset:`, `server:`, `workflow:` or
 # `tool:<name>`, exact and case-sensitive, each once) or a one-key object
-# giving it `Allow`, `Ask` or `Block`, e.g. `- server:github: Ask`. Unlisted
-# tools are invisible. The selectors render as `toolset` does (exactly
-# `["preset:none"]` renders no RemoteMCPServer and takes no setting or other
-# entry); settings and `default` render as the header `X-Muster-Tool-Approval`,
-# which muster applies where no Session binding carries them, and
-# agent-manager binds them per Session. An `Allow` over a connector's `Ask`
-# needs a grant by a connector admin through agent-manager's
-# `set_agent_approval`. `tools` with `toolset` fails the render.
-# @default -- unset: implicit full access, renders no header
+# giving it an approval setting (`Allow`, `Ask` or `Block`), e.g.
+# `- server:github: Ask`. Unlisted tools are invisible. The selectors render as
+# the static `X-Muster-Toolset` header on the agent's RemoteMCPServer
+# (`spec.headersFrom`, joined by `,`, at most 8192 UTF-8 bytes; define a preset
+# for more). Exactly `["preset:none"]` renders no RemoteMCPServer and no muster
+# binding, so a chat-only agent pays no context for meta-tools; it takes no
+# setting or other entry. An empty list and null fail the render.
+# `preset:default` is the preset the agent-platform chart defines for an agent
+# that chooses no tools; muster builds `read-only`, `none` and `full` in.
+# `toolset:<name>` is reserved; patterns, excludes and `label:` exist only
+# inside presets. Composition, not authorization: the human's identity and the
+# backends' own authorization stay the boundary. The settings and
+# `toolApproval` render as the header `X-Muster-Tool-Approval`, which muster
+# applies where no Session binding carries them, and agent-manager binds them
+# per Session. An `Allow` over a connector's `Ask` needs a grant by a connector
+# admin through agent-manager's `set_agent_approval`.
 tools:
+  - preset:default
 
 # @schema type:[string, null];enum:[Allow, Ask, Block, null]
-# -- (string) The setting of every tool in `tools` without its own: `Allow`,
-# `Ask` or `Block` (case-sensitive). `default: Ask` replaces the removed
-# `muster.requireApproval: true`.
-# @default -- unset: no default
-default:
-
-# @schema type:[array, null];item:string;maxItems:128
-# -- (list) Deprecated, use `tools`. The tools the agent is composed with: a
-# list of selectors that muster resolves per request. Selectors are
-# `preset:<name>`, `server:<name>`, `workflow:<name>` or `tool:<name>` with
-# exact, case-sensitive names (regex `^(preset|server|workflow|tool):[^\s,]+$`);
-# at most 128 inline and 8192 UTF-8 bytes joined by commas, define a preset for
-# more. `toolset:<name>` is reserved and refused; patterns, excludes, the
-# read-only predicate and `label:` exist only inside presets.
-# Rendered as the static `X-Muster-Toolset` header on the agent's
-# RemoteMCPServer (`spec.headersFrom`, the selectors joined by `,`). Exactly
-# `["preset:none"]` renders NO RemoteMCPServer and no muster binding at all, so
-# a chat-only agent pays no context for meta-tools; an empty list fails the
-# render (say `preset:none` instead). Unset (the default) renders no header and
-# the agent keeps implicit full access to everything the gateway exposes to
-# the invoking human. Built-in presets: `read-only`, `none`, `full`; the
-# platform charts ship `infrastructure` and `agent-platform`. Composition, not
-# authorization: the human's identity and the backends' own authorization stay
-# the boundary.
-# @default -- unset: implicit full access, renders no header
-toolset:
+# -- (string) The approval setting of every tool in `tools` without its own:
+# `Allow`, `Ask` or `Block` (case-sensitive).
+# @default -- unset: the connectors' own settings apply
+toolApproval:
 
 # @schema type:array
 # -- Additional raw api.kagent.dev/v1alpha3 tool bindings appended after the

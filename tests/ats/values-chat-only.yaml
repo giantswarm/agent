@@ -3,5 +3,5 @@
 # without a muster binding.
 agent:
   displayName: "ATS Chat-only Agent"
-toolset:
+tools:
   - preset:none

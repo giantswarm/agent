@@ -1,5 +1,5 @@
-# ct lint case: an agent without tools, toolset exactly ["preset:none"].
-toolset:
+# ct lint case: an agent without tools, exactly ["preset:none"].
+tools:
   - preset:none
 modelConfig:
   name: demo-model

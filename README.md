@@ -32,7 +32,7 @@ The chart renders, in the release namespace and named after the agent:
   resource server; the controller has no user token to discover tools with).
   Never an `Authorization` header: the Harness propagates the signed-in
   person's token, and a static header would override it. The Agent's template
-  binds this server. Not rendered for a chat-only agent (`toolset: ["preset:none"]`)
+  binds this server. Not rendered for a chat-only agent (`tools: ["preset:none"]`)
   or with `muster.enabled: false`.
 
 It never touches:
@@ -77,57 +77,47 @@ labels:
   giantswarm.io/owner: sre-team
 ```
 
-The technical resource name defaults to the Helm release name. By default the
-agent is wired to the platform's muster gateway with **all** of its (dynamic)
-tools — implicit full access to everything the gateway exposes to the invoking
-human. Declare a **toolset** (deprecated, see `tools` below) to compose the agent with a subset:
+The technical resource name defaults to the Helm release name.
+
+### Tools
+
+`tools` is the list of tools the agent is composed with. Left out, it is
+`preset:default`, the preset the agent-platform chart defines for an agent that
+chooses none. A list you write replaces that default, and the chart adds nothing
+to it. An item is a selector or a one-key object giving it an approval setting
+(`Allow`, `Ask` or `Block`, case-sensitive); `toolApproval` is the setting of
+every listed tool without its own.
 
 ```yaml
-toolset:
-  - preset:read-only            # a preset muster knows (built in: read-only, none, full;
-  - workflow:incident-triage    #   the platform ships infrastructure and agent-platform)
-  - server:mcp-kubernetes       # every tool of one MCP server
-  - tool:x_mcp-prometheus_query # one exposed tool
-```
-
-The chart renders the selectors as the static `X-Muster-Toolset` header on the
-agent's `RemoteMCPServer` (`spec.headersFrom`, joined by `,`); muster resolves
-it on every request, so the agent's meta-tools list and call only what the
-toolset selects. Exactly `["preset:none"]` renders **no** `RemoteMCPServer`
-and no muster binding at all — a chat-only agent. An empty list fails the
-render (say `preset:none`), more than 32 inline selectors fail (define a
-preset), and `toolset:<name>` is reserved. Composition, not authorization: the
-human's identity and the backends' own authorization remain the boundary. The
-agent gets no wider access of its own.
-
-### Tools with approval settings
-
-`tools` replaces the deprecated `toolset`. An item is a selector or a one-key
-object giving it a setting (`Allow`, `Ask` or `Block`, case-sensitive);
-`default` is the setting of every listed tool without its own.
-
-```yaml
-tools:                                       # 1 to 32 items; unlisted tools are invisible
-  - server:pagerduty                         # visible; the connector's settings apply
+tools:                                       # 1 to 128 items; unlisted tools are invisible
+  - preset:agent-platform                    # a preset muster knows (built in: read-only, none, full)
+  - workflow:incident-triage                 # one workflow
+  - server:pagerduty                         # every tool of one MCP server; the connector's settings apply
   - server:github: Ask                       # every GitHub tool asks, new ones too
   - tool:x_github_merge_pull_request: Allow  # holds over the connector's Ask only with a grant
   - tool:x_github_delete_repository: Block   # hidden from the agent
-default: Ask                                 # optional
+toolApproval: Ask                            # optional
 ```
 
-- The selectors alone render as `toolset` does (`X-Muster-Toolset`;
-  `["preset:none"]` renders no `RemoteMCPServer` and no muster binding).
-  Settings and `default` render as the header `X-Muster-Tool-Approval`, which
-  muster applies where no Session binding carries settings (it only tightens).
-  agent-manager binds them, with grants, to every Session it starts; only
-  those bindings hold whatever the runtime does.
-- The render fails for `tools` with `toolset`, a duplicate selector,
-  `preset:none` beside other entries or with a setting or `default`, and any
-  value but `Allow`, `Ask` or `Block`.
+- The selectors render as the static `X-Muster-Toolset` header on the agent's
+  `RemoteMCPServer` (`spec.headersFrom`, joined by `,`); muster resolves it on
+  every request, so the agent's meta-tools list and call only what the list
+  selects.
+- Exactly `["preset:none"]` renders **no** `RemoteMCPServer` and no muster
+  binding: a chat-only agent. `["preset:full"]` is everything the gateway
+  exposes to the invoking human.
+- The settings and `toolApproval` render as the header `X-Muster-Tool-Approval`,
+  which muster applies where no Session binding carries settings (it only
+  tightens). agent-manager binds them, with grants, to every Session it starts;
+  only those bindings hold whatever the runtime does.
+- The render fails for an empty list or `null`, more than 128 items or 8192
+  bytes (define a preset), a duplicate selector, `preset:none` beside other
+  entries or with a setting or `toolApproval`, the reserved `toolset:<name>`,
+  and any setting but `Allow`, `Ask` or `Block`.
 - An `Allow` over a connector's `Ask` needs a grant by a connector admin
   through agent-manager's `set_agent_approval`; without it the `Ask` stays.
-- `muster.requireApproval` is removed in chart 3.0 (the schema refuses it):
-  use `default: Ask`, see [Migrating from 2.x](#migrating-from-2x).
+- Composition, not authorization: the human's identity and the backends' own
+  authorization remain the boundary. The agent gets no wider access of its own.
 
 `muster.tools` narrows the binding to a subset of muster's *meta-tools*
 (`list_tools`, `call_tool`, ...), not the tools behind the gateway — a toolset
@@ -425,13 +415,46 @@ v1.0.1): the same `api.kagent.dev/v1alpha3` group and version, with the
 template under `spec.template.inline` instead of directly under
 `spec.template`, and no `spec.egress`. kagent 2.0 refuses the 3.x shape, so
 the chart installs only with kagent 2.0, and a 3.x release keeps rendering only
-while kagent is on 1.x. The values contract is the 3.x one, unchanged:
+while kagent is on 1.x. Value by value:
 
 | 3.x value | 4.x | What changed |
 |---|---|---|
 | `agent.egress` | unchanged | rendered as the `EgressPolicy` `<agent>-egress`, listed last in `spec.egressPolicyRefs`, instead of `spec.egress`; `agent.egressPolicyRefs` then takes at most 15 names and may not name `<agent>-egress` |
 | `extraAgentSpec` | unchanged | deep-merges into `spec.template.inline` |
+| `toolset` | **removed**, use `tools` | the same selectors, each once, and `preset:none` only alone and without `toolApproval`; a `null` list is left out |
+| `tools` unset | `["preset:default"]` | an agent that chose no tools gets the platform's default preset instead of everything the gateway exposes; write `["preset:full"]` to keep that. `null`, which 3.x rendered as everything too, fails the render. The agent-platform release must define the preset `default`: muster refuses the calls of an agent with an unknown preset |
+| `default` | **renamed** to `toolApproval` | the same settings and the same header; remove it beside `["preset:none"]`, where 3.x ignored it |
+| `context` | **removed**, delete the whole block | it rendered nothing; compaction is the platform Harness's. The schema refuses it, so a release that still carries it fails its upgrade |
 | everything else | unchanged | the template fields move under `spec.template.inline` |
+
+```diff
+-toolset:
++tools:
+   - server:github
+-default: Ask
++toolApproval: Ask
+```
+
+The schema refuses the removed names, so a release that still carries `toolset`,
+`default` or `context` fails its 4.0 render and keeps its current revision. The
+templates refuse `toolset` and `default` too, for a HelmRelease that skips the
+schema. Chart 2.x does not know `tools`: change the values together with the
+chart version.
+
+Upgrading by hand, export the release's values (`helm get values <release> -o
+yaml`), remove `null` lists and `context`, rename the keys in the file, remove
+repeated selectors and `preset:none` beside others (it selected nothing there),
+and run `helm upgrade --reset-values -f <file>`. `--reuse-values` and `--reset-then-reuse-values` bring the removed keys
+back.
+
+A 2.x release can go to 4.x in one step: apply [the 3.x changes](#migrating-from-2x)
+too, with `toolApproval: Ask` where they say `default: Ask` (nothing beside
+`["preset:none"]`), and remove `kagent` and `context`.
+
+Going back to 3.x needs the 3.x values again, since that chart refuses
+`toolApproval`, and kagent 1.x with the database and objects from before its
+upgrade ([agent-platform's upgrade notes](https://github.com/giantswarm/agent-platform/blob/main/UPGRADE.md)). Keep the preset `default` in muster until no
+agent names it and the sessions started with it have ended.
 
 kagent's 1.x to 2.0 conversion moves each stored Agent's template under
 `spec.template.inline` and turns its `spec.egress` into an `EgressPolicy` named

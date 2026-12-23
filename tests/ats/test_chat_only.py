@@ -1,6 +1,6 @@
 """Functional: a chat-only agent reaches Ready with no RemoteMCPServer.
 
-A release with tests/ats/values-chat-only.yaml (toolset exactly
+A release with tests/ats/values-chat-only.yaml (tools exactly
 ["preset:none"]) renders an Agent without a muster binding and no
 RemoteMCPServer of that name; on the platform Harness it is compiled and
 booted like any other agent. The runtime is the one the smoke brought

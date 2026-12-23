@@ -1,6 +1,6 @@
 {{- /*
 The agent's own muster RemoteMCPServer: the carrier of its toolset. Rendered in
-the agent's namespace unless the agent is chat-only (toolset exactly
+the agent's namespace unless the agent is chat-only (tools exactly
 ["preset:none"]) or muster is disabled; the Agent's template binds it by name.
 Never a static Authorization header: it would make every user act as one
 identity. With muster.actorJwt.audiences the egress gateway adds the Actor's
@@ -29,17 +29,11 @@ spec:
     {{- end }}
   {{- end }}
   {{- end }}
-  {{- $toolset := include "agent.toolset.header" . }}
-  {{- $approval := include "agent.tools.approvalHeader" . }}
-  {{- if or $toolset $approval }}
   headersFrom:
-    {{- with $toolset }}
     - name: X-Muster-Toolset
-      value: {{ . | quote }}
-    {{- end }}
-    {{- with $approval }}
+      value: {{ include "agent.toolset.header" . | quote }}
+    {{- with include "agent.tools.approvalHeader" . }}
     - name: X-Muster-Tool-Approval
       value: {{ . | quote }}
     {{- end }}
-  {{- end }}
 {{- end }}

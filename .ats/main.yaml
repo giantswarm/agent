@@ -19,7 +19,7 @@
 #               reaches Ready and its RemoteMCPServer is accepted; a release
 #               with the chart's default values and the required
 #               modelConfig.name reaches Ready with its RemoteMCPServer.
-#   functional  test_chat_only.py: toolset ["preset:none"] reaches Ready with no
+#   functional  test_chat_only.py: tools ["preset:none"] reaches Ready with no
 #               RemoteMCPServer. test_fail_fast.py: the readiness wait answers
 #               in seconds, with the reason, for an Agent whose Harness does
 #               not exist, for a Harness on a WorkerPool without a ready worker, and for
@@ -29,7 +29,7 @@
 # PINS. Two lines, each pinned at a RELEASE TAG (a tag or a commit, never the
 # consumed `giantswarm` branch, which is force-pushed on every re-pin):
 #
-#   kagent line     giantswarm/kagent-upstream  v2.0.0-rc.3
+#   kagent line     giantswarm/kagent-upstream  v2.0.0-rc.1
 #   Substrate line  giantswarm/substrate        v2.0.0-rc.2
 #
 # The pair the agent-platform meta chart runs (its kagent and substrate version
@@ -62,6 +62,6 @@
 #
 # upgrade stays skipped: 0.x -> 1.0 is a breaking change of the values.
 # yamllint disable-line rule:line-length
-cluster-crds: https://raw.githubusercontent.com/giantswarm/kagent-upstream/v2.0.0-rc.3/helm/kagent-crds/templates/api.kagent.dev_agents.yaml,https://raw.githubusercontent.com/giantswarm/kagent-upstream/v2.0.0-rc.3/helm/kagent-crds/templates/api.kagent.dev_agenttemplates.yaml,https://raw.githubusercontent.com/giantswarm/kagent-upstream/v2.0.0-rc.3/helm/kagent-crds/templates/api.kagent.dev_egresspolicies.yaml,https://raw.githubusercontent.com/giantswarm/kagent-upstream/v2.0.0-rc.3/helm/kagent-crds/templates/api.kagent.dev_harnesses.yaml,https://raw.githubusercontent.com/giantswarm/kagent-upstream/v2.0.0-rc.3/helm/kagent-crds/templates/api.kagent.dev_modelconfigs.yaml,https://raw.githubusercontent.com/giantswarm/kagent-upstream/v2.0.0-rc.3/helm/kagent-crds/templates/api.kagent.dev_modelproviderconfigs.yaml,https://raw.githubusercontent.com/giantswarm/kagent-upstream/v2.0.0-rc.3/helm/kagent-crds/templates/api.kagent.dev_remotemcpservers.yaml,https://raw.githubusercontent.com/giantswarm/kagent-upstream/v2.0.0-rc.3/helm/kagent-crds/templates/api.kagent.dev_sandboxtemplates.yaml,https://raw.githubusercontent.com/giantswarm/substrate/v2.0.0-rc.2/charts/substrate-crds/templates/ate.dev_csidriverconfigs.yaml,https://raw.githubusercontent.com/giantswarm/substrate/v2.0.0-rc.2/charts/substrate-crds/templates/ate.dev_sandboxconfigs.yaml,https://raw.githubusercontent.com/giantswarm/substrate/v2.0.0-rc.2/charts/substrate-crds/templates/ate.dev_workerpools.yaml
+cluster-crds: https://raw.githubusercontent.com/giantswarm/kagent-upstream/v2.0.0-rc.1/helm/kagent-crds/templates/api.kagent.dev_agents.yaml,https://raw.githubusercontent.com/giantswarm/kagent-upstream/v2.0.0-rc.1/helm/kagent-crds/templates/api.kagent.dev_agenttemplates.yaml,https://raw.githubusercontent.com/giantswarm/kagent-upstream/v2.0.0-rc.1/helm/kagent-crds/templates/api.kagent.dev_egresspolicies.yaml,https://raw.githubusercontent.com/giantswarm/kagent-upstream/v2.0.0-rc.1/helm/kagent-crds/templates/api.kagent.dev_harnesses.yaml,https://raw.githubusercontent.com/giantswarm/kagent-upstream/v2.0.0-rc.1/helm/kagent-crds/templates/api.kagent.dev_modelconfigs.yaml,https://raw.githubusercontent.com/giantswarm/kagent-upstream/v2.0.0-rc.1/helm/kagent-crds/templates/api.kagent.dev_modelproviderconfigs.yaml,https://raw.githubusercontent.com/giantswarm/kagent-upstream/v2.0.0-rc.1/helm/kagent-crds/templates/api.kagent.dev_remotemcpservers.yaml,https://raw.githubusercontent.com/giantswarm/kagent-upstream/v2.0.0-rc.1/helm/kagent-crds/templates/api.kagent.dev_sandboxtemplates.yaml,https://raw.githubusercontent.com/giantswarm/substrate/v2.0.0-rc.2/charts/substrate-crds/templates/ate.dev_csidriverconfigs.yaml,https://raw.githubusercontent.com/giantswarm/substrate/v2.0.0-rc.2/charts/substrate-crds/templates/ate.dev_sandboxconfigs.yaml,https://raw.githubusercontent.com/giantswarm/substrate/v2.0.0-rc.2/charts/substrate-crds/templates/ate.dev_workerpools.yaml
 app-tests-skip-app-deploy: true
 skip-steps: [upgrade]

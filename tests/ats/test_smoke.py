@@ -5,14 +5,14 @@ kagent and the Harness `kagent`, all before any release of this chart), two
 releases of the archive under test are installed into the Harness's namespace:
 
   * `agent` with tests/ats/values-smoke.yaml — a display name, an icon, a
-    toolset, a narrowed muster binding, a public git skill pinned to a commit,
+    tool list, a narrowed muster binding, a public git skill pinned to a commit,
     extra labels and annotations: every field the chart maps. The Agent
     resolves the Harness, is compiled and booted into a golden snapshot (the
     skill is materialised on the way), and the agent's RemoteMCPServer is
     accepted with no failed condition.
   * `ats-defaults` with the chart's default values and the required
     modelConfig.name: the smallest release an operator can install. Ready
-    too, with its RemoteMCPServer (the default toolset binds muster).
+    too, with its RemoteMCPServer (the default tools bind muster).
 
 Ready means compiled and bootable on the platform's runtime; no
 model is called (the provider key is a placeholder).
@@ -71,10 +71,6 @@ def test_smoke_release_reaches_ready_with_a_git_skill(kube: Kube, release: Calla
     assert spec["modelConfig"] == {"name": MODEL_CONFIG}
     assert spec["description"] == "Exercises the chart's field mapping on the platform's runtime."
     assert spec["systemPrompt"] == "You are the chart's smoke test. Be brief."
-    # context.compaction in the values renders nothing: compaction lives on the
-    # platform Harness (Harness.spec.kagent.compaction), and the template has
-    # no spec.context.
-    assert "context" not in spec
     assert spec["skills"] == [
         {
             "name": "agent-self-awareness",
@@ -106,11 +102,10 @@ def test_default_values_reach_ready_with_a_remotemcpserver(kube: Kube, release: 
     assert agent
     assert agent["spec"]["harnessRef"] == {"name": HARNESS}
     assert agent["spec"]["template"]["inline"]["modelConfig"] == {"name": MODEL_CONFIG}
-    assert "context" not in agent["spec"]["template"]["inline"]
     assert agent["spec"]["template"]["inline"]["tools"] == [{"mcp": {"server": {"kind": "RemoteMCPServer", "name": DEFAULTS_RELEASE}}}]
 
     server = wait_server_accepted(kube, DEFAULTS_RELEASE)
     assert server["metadata"]["labels"][DISCOVERY_LABEL] == "disabled"
     # The chart's default: muster's progress cap, so a progress-kept wait is never cut by the caller.
     assert server["spec"]["timeout"] == "60m"
-    assert "headersFrom" not in server["spec"], server["spec"]
+    assert server["spec"]["headersFrom"] == [{"name": TOOLSET_HEADER, "value": "preset:default"}], server["spec"]
