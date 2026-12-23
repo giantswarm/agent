@@ -424,7 +424,7 @@ while kagent is on 1.x. Value by value:
 | `toolset` | **removed**, use `tools` | the same selectors, each once, and `preset:none` only alone and without `toolApproval`; a `null` list is left out |
 | `tools` unset | `["preset:default"]` | an agent that chose no tools gets the platform's default preset instead of everything the gateway exposes; write `["preset:full"]` to keep that. `null`, which 3.x rendered as everything too, fails the render. The agent-platform release must define the preset `default`: muster refuses the calls of an agent with an unknown preset |
 | `default` | **renamed** to `toolApproval` | the same settings and the same header; remove it beside `["preset:none"]`, where 3.x ignored it |
-| `context` | **removed** | it rendered nothing; compaction is the platform Harness's |
+| `context` | **removed**, delete the whole block | it rendered nothing; compaction is the platform Harness's. The schema refuses it, so a release that still carries it fails its upgrade |
 | everything else | unchanged | the template fields move under `spec.template.inline` |
 
 ```diff
@@ -435,20 +435,21 @@ while kagent is on 1.x. Value by value:
 +toolApproval: Ask
 ```
 
-The schema and the templates refuse the removed names, so a release that still
-carries `toolset` or `default` fails its 4.0 render and keeps its current
-revision. Chart 2.x does not know `tools`: change the values together with the
+The schema refuses the removed names, so a release that still carries `toolset`,
+`default` or `context` fails its 4.0 render and keeps its current revision. The
+templates refuse `toolset` and `default` too, for a HelmRelease that skips the
+schema. Chart 2.x does not know `tools`: change the values together with the
 chart version.
 
 Upgrading by hand, export the release's values (`helm get values <release> -o
-yaml`), remove `null` lists, rename the keys in the file, remove repeated selectors and `preset:none`
-beside others (it selected nothing there), and run `helm upgrade --reset-values -f
-<file>`. `--reuse-values` and `--reset-then-reuse-values` bring the removed keys
+yaml`), remove `null` lists and `context`, rename the keys in the file, remove
+repeated selectors and `preset:none` beside others (it selected nothing there),
+and run `helm upgrade --reset-values -f <file>`. `--reuse-values` and `--reset-then-reuse-values` bring the removed keys
 back.
 
 A 2.x release can go to 4.x in one step: apply [the 3.x changes](#migrating-from-2x)
 too, with `toolApproval: Ask` where they say `default: Ask` (nothing beside
-`["preset:none"]`), and remove `kagent`.
+`["preset:none"]`), and remove `kagent` and `context`.
 
 Going back to 3.x needs the 3.x values again, since that chart refuses
 `toolApproval`, and kagent 1.x with the database and objects from before its
