@@ -50,17 +50,17 @@ helm-tools-limit-test:
 	mkdir -p "$$scratch_root"; \
 	scratch=$$(mktemp -d "$$scratch_root/tools-limit.XXXXXX"); \
 	trap 'rm -rf "$$scratch"' EXIT; \
-	for count in 128 129; do \
+	for schema in "" --skip-schema-validation; do for count in 128 129; do \
 		awk -v count="$$count" 'BEGIN { print "tools:"; for (entry = 0; entry < count; entry++) printf "  - tool:example_%d\n", entry }' > "$$scratch/values.yaml"; \
-		if helm template example helm/agent --kubeconfig /dev/null \
+		if helm template example helm/agent --kubeconfig /dev/null $$schema \
 			--set-string modelConfig.name=schema-test --values "$$scratch/values.yaml" \
 			> "$$scratch/rendered.yaml" 2> "$$scratch/error"; then \
 			test "$$count" -eq 128; \
 		else \
 			test "$$count" -eq 129 || { cat "$$scratch/error" >&2; exit 1; }; \
-			grep -Eq 'maxItems: got 129, want 128|at most 128 items' "$$scratch/error" || { cat "$$scratch/error" >&2; exit 1; }; \
+			grep -Eq 'maxItems: got 129, want 128|129 items, above the limit of 128' "$$scratch/error" || { cat "$$scratch/error" >&2; exit 1; }; \
 		fi; \
-	done
+	done; done
 
 .PHONY: helm-unittest-update
 helm-unittest-update: install-helm-unittest ## Re-record the golden snapshot in helm/agent/tests/__snapshot__/ (only on purpose; say so in the PR).

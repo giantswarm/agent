@@ -421,7 +421,7 @@ while kagent is on 1.x. Value by value:
 |---|---|---|
 | `agent.egress` | unchanged | rendered as the `EgressPolicy` `<agent>-egress`, listed last in `spec.egressPolicyRefs`, instead of `spec.egress`; `agent.egressPolicyRefs` then takes at most 15 names and may not name `<agent>-egress` |
 | `extraAgentSpec` | unchanged | deep-merges into `spec.template.inline` |
-| `toolset` | **removed**, use `tools` | the same selectors, each once, and `preset:none` only alone |
+| `toolset` | **removed**, use `tools` | the same selectors, each once, and `preset:none` only alone and without `toolApproval`; a `null` list is left out |
 | `tools` unset | `["preset:default"]` | an agent that chose no tools gets the platform's default preset instead of everything the gateway exposes; write `["preset:full"]` to keep that. `null` fails the render. The agent-platform release must define the preset `default`: muster refuses the calls of an agent with an unknown preset |
 | `default` | **renamed** to `toolApproval` | the same settings and the same header |
 | `context` | **removed** | it rendered nothing; compaction is the platform Harness's |
@@ -445,8 +445,12 @@ yaml`), rename the keys in the file and run `helm upgrade --reset-values -f
 <file>`. `--reuse-values` and `--reset-then-reuse-values` bring the removed keys
 back.
 
+A 2.x release can go to 4.x in one step: apply [the 3.x changes](#migrating-from-2x)
+too, with `toolApproval: Ask` where they say `default: Ask`.
+
 Going back to 3.x needs the 3.x values again, since that chart refuses
-`toolApproval`, and kagent 1.x. Keep the preset `default` in muster until no
+`toolApproval`, and kagent 1.x with the database and objects from before its
+upgrade ([agent-platform's upgrade notes](https://github.com/giantswarm/agent-platform/blob/main/UPGRADE.md)). Keep the preset `default` in muster until no
 agent names it.
 
 kagent's 1.x to 2.0 conversion moves each stored Agent's template under
