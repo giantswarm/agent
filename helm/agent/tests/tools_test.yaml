@@ -110,6 +110,19 @@ tests:
           path: spec.template.inline.tools[0].mcp.requireApproval
         template: templates/agent.yaml
 
+  - it: renders toolApproval beside the default tool list
+    set:
+      toolApproval: Ask
+    asserts:
+      - equal:
+          path: spec.headersFrom
+          value:
+            - name: X-Muster-Toolset
+              value: preset:default
+            - name: X-Muster-Tool-Approval
+              value: default=Ask
+        template: templates/remotemcpserver.yaml
+
   - it: renders toolApproval into X-Muster-Tool-Approval
     set:
       tools:
