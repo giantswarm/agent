@@ -440,6 +440,14 @@ carries `toolset` or `default` fails its 4.0 render and keeps its current
 revision. Chart 2.x does not know `tools`: change the values together with the
 chart version.
 
+Upgrading by hand, use `helm upgrade --reset-then-reuse-values`:
+`--reuse-values` keeps the defaults of the chart the release was installed
+with, so a release without `tools` renders without the new default and fails.
+Flux always takes the new chart's defaults.
+
+Going back to 3.x needs the 3.x values again: that chart refuses
+`toolApproval`. Keep the preset `default` in muster until no agent names it.
+
 kagent's 1.x to 2.0 conversion moves each stored Agent's template under
 `spec.template.inline` and turns its `spec.egress` into an `EgressPolicy` named
 `<agent>-egress`, the name this chart renders, so the first 4.x upgrade of a
