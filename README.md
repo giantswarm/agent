@@ -200,8 +200,8 @@ What a Shared subagent can carry depends on the Harness:
 
 ### Private skill repositories
 
-One chart value covers every private git skill and git plugin of an agent;
-authors do not pick a credential per skill:
+One chart value covers every private git skill and git plugin of an agent
+whose git sources are on one host; authors do not pick a credential per skill:
 
 ```yaml
 skillsGitAuthSecretRef:
@@ -212,7 +212,21 @@ When set, every `skills[]` and `plugins[]` entry with `git` renders
 `source.git.credentialRef: {name, key: token}`; OCI sources are unchanged.
 Every git skill and plugin then needs an `https://` URL: the CRD refuses a
 credential on any other source and the chart fails the render first, naming
-the entry. The
+the entry.
+
+An agent with git sources on several hosts names one Secret per host instead.
+Each credential reaches only the sources on its host, and a source on any other
+host is fetched anonymously:
+
+```yaml
+skillsGitAuthSecretRefs:
+  - host: github.com
+    name: kagent-skills-token
+  - host: git.example.com:8443   # the port unless it is 443
+    name: gitlab-skills-token
+```
+
+The two values are refused together, and so are two entries for one host. The
 platform side of the contract (the egress gateway, the credential provider,
 agent-manager's minted Secret) is agent-platform's
 [Private skill repositories](https://github.com/giantswarm/agent-platform#the-kagent-line)
@@ -226,7 +240,8 @@ agent-manager's minted Secret) is agent-platform's
   creates it.
 - **Shape.** The key `token` holds `base64("<username>:<token>")` — on GitHub
   `x-access-token:<token>`, a fine-grained PAT or App installation token with
-  read access to the repositories — the value the egress gateway sends as
+  read access to the repositories; on GitLab `oauth2:<token>`, a project, group
+  or personal access token with `read_repository` — the value the egress gateway sends as
   `Authorization: Basic`.
 - **One credential per host.** It goes with every request to that host,
   public repositories included; two Secrets for one host in an agent are

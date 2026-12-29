@@ -37,7 +37,7 @@
             "properties": {
                 "url": {
                     "type": "string",
-                    "description": "http(s) URL of the repository. A private repository needs `skillsGitAuthSecretRef` and an https URL.",
+                    "description": "http(s) URL of the repository. A private repository needs `skillsGitAuthSecretRef` or `skillsGitAuthSecretRefs`, and an https URL.",
                     "pattern": "^https?://\\S+$"
                 },
                 "commit": {

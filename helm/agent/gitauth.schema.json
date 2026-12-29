@@ -1,0 +1,24 @@
+{
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "$comment": "One entry of the `skillsGitAuthSecretRefs` value: the read credential of one git host. Referenced from values.yaml (`skillsGitAuthSecretRefs: [] # @schema itemRef:gitauth.schema.json`) and bundled into values.schema.json by the helm-schema pre-commit hook.",
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+        "host",
+        "name"
+    ],
+    "properties": {
+        "host": {
+            "type": "string",
+            "description": "Host of the repository URLs the credential is for, with the port unless it is 443; no scheme and no path.",
+            "maxLength": 259,
+            "pattern": "^[A-Za-z0-9]([-A-Za-z0-9.]*[A-Za-z0-9])?(:[1-9][0-9]{0,4})?$"
+        },
+        "name": {
+            "type": "string",
+            "description": "Name of a Secret in the agent's namespace whose key `token` holds `base64(\"<username>:<token>\")`.",
+            "maxLength": 253,
+            "pattern": "^[a-z0-9]([-a-z0-9.]*[a-z0-9])?$"
+        }
+    }
+}
