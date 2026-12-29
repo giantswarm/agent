@@ -168,7 +168,7 @@ skillsGitAuthSecretRef:
 # @schema type:array;itemRef:gitauth.schema.json;maxItems:20
 # -- (list) Read credentials for git skills and git plugins on several hosts,
 # one per host: `{host, name}`, `host` the repository URL's host, with its port
-# unless that is 443 (`gitlab.example.com`, `git.example.com:8443`), and `name`
+# unless that is 443 (`gitlab.example.com`, `git.example.com:9443`), and `name`
 # a Secret as in `skillsGitAuthSecretRef.name` (on GitLab the key `token` holds
 # `base64("oauth2:<token>")`). A credential reaches only the sources on its
 # host; a source on a host without an entry is fetched anonymously. Refused
