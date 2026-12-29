@@ -532,7 +532,7 @@
         },
         "skillsGitAuthSecretRefs": {
             "type": "array",
-            "description": "Read credentials for git skills and git plugins on several hosts, one per host: `{host, name}`, `host` the repository URL's host, with its port unless that is 443 (`gitlab.example.com`, `git.example.com:8443`), and `name` a Secret as in `skillsGitAuthSecretRef.name` (on GitLab the key `token` holds `base64(\"oauth2:<token>\")`). A credential reaches only the sources on its host; a source on a host without an entry is fetched anonymously. Refused together with `skillsGitAuthSecretRef.name`, and with two entries for a host.",
+            "description": "Read credentials for git skills and git plugins on several hosts, one per host: `{host, name}`, `host` the repository URL's host, with its port unless that is 443 (`gitlab.example.com`, `git.example.com:9443`), and `name` a Secret as in `skillsGitAuthSecretRef.name` (on GitLab the key `token` holds `base64(\"oauth2:<token>\")`). A credential reaches only the sources on its host; a source on a host without an entry is fetched anonymously. Refused together with `skillsGitAuthSecretRef.name`, and with two entries for a host.",
             "items": {
                 "$ref": "#/$defs/gitauth.schema.json"
             },

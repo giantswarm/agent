@@ -222,9 +222,13 @@ host is fetched anonymously:
 skillsGitAuthSecretRefs:
   - host: github.com
     name: kagent-skills-token
-  - host: git.example.com:8443   # the port unless it is 443
+  - host: git.example.com:9443   # the port unless it is 443
     name: gitlab-skills-token
 ```
+
+On GitLab a source's URL ends in `.git`: GitLab redirects a clone of the project URL
+without it, and the agent's egress is limited to the path of the source, so the
+agent would never get ready.
 
 The two values are refused together, and so are two entries for one host. The
 platform side of the contract (the egress gateway, the credential provider,
