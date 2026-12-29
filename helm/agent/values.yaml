@@ -126,7 +126,8 @@ modelConfig:
 # are unique; exactly one of git and oci is set. A branch, a tag, a short SHA
 # or an OCI tag fails the render with a message naming the field (the CRD
 # refuses them at admission); the composers pin skills to a commit and re-pin
-# them on demand. A private repository needs `skillsGitAuthSecretRef` below.
+# them on demand. A private repository needs `skillsGitAuthSecretRef` or
+# `skillsGitAuthSecretRefs` below.
 skills: []
 
 # @schema type:array;itemRef:plugin.schema.json;maxItems:20
@@ -140,11 +141,12 @@ skills: []
 # and needs no `skills`. Rendered into the Agent's spec.template.plugins[] as
 # `{source: {git | oci, path}, skills}`, `skills` only when set. The pinning
 # rules of `skills[]` apply (a branch, a tag, a short SHA or an OCI tag fails
-# the render), and `skillsGitAuthSecretRef` reaches every git plugin the way it
-# reaches every git skill.
+# the render), and `skillsGitAuthSecretRef` and `skillsGitAuthSecretRefs` reach
+# a git plugin the way they reach a git skill.
 plugins: []
 
-# -- One read credential for every private git skill and git plugin. The chart
+# -- One read credential for every git skill and git plugin, for an agent whose
+# git sources are all on one host; `skillsGitAuthSecretRefs` is for several. The chart
 # never creates the Secret; the tenant provisions it in the agent's namespace
 # (on the platform: the namespace the agents are compiled in), or agent-manager
 # mints it.
@@ -162,6 +164,16 @@ skillsGitAuthSecretRef:
   # naming the entry. Rotate the Secret's contents, never its name. The full
   # contract and its failure modes: the README's "Private skill repositories".
   name: ""
+
+# @schema type:array;itemRef:gitauth.schema.json;maxItems:20
+# -- (list) Read credentials for git skills and git plugins on several hosts,
+# one per host: `{host, name}`, `host` the repository URL's host, with its port
+# unless that is 443 (`gitlab.example.com`, `git.example.com:8443`), and `name`
+# a Secret as in `skillsGitAuthSecretRef.name` (on GitLab the key `token` holds
+# `base64("oauth2:<token>")`). A credential reaches only the sources on its
+# host; a source on a host without an entry is fetched anonymously. Refused
+# together with `skillsGitAuthSecretRef.name`, and with two entries for a host.
+skillsGitAuthSecretRefs: []
 
 # -- The platform's muster MCP gateway. Unless the agent is chat-only (`tools`
 # exactly `["preset:none"]`) or `enabled` is false, the chart renders a
