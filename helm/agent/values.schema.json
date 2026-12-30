@@ -1,6 +1,30 @@
 {
     "$schema": "https://json-schema.org/draft/2020-12/schema",
     "$defs": {
+        "gitauth.schema.json": {
+            "$schema": "https://json-schema.org/draft/2020-12/schema",
+            "type": "object",
+            "$comment": "One entry of the `skillsGitAuthSecretRefs` value: the read credential of one git host. Referenced from values.yaml (`skillsGitAuthSecretRefs: [] # @schema itemRef:gitauth.schema.json`) and bundled into values.schema.json by the helm-schema pre-commit hook.",
+            "required": [
+                "host",
+                "name"
+            ],
+            "additionalProperties": false,
+            "properties": {
+                "host": {
+                    "type": "string",
+                    "description": "Host of the repository URLs the credential is for, with the port unless it is 443; no scheme and no path.",
+                    "maxLength": 259,
+                    "pattern": "^[A-Za-z0-9]([-A-Za-z0-9.]*[A-Za-z0-9])?(:[1-9][0-9]{0,4})?$"
+                },
+                "name": {
+                    "type": "string",
+                    "description": "Name of a Secret in the agent's namespace whose key `token` holds `base64(\"<username>:<token>\")`.",
+                    "maxLength": 253,
+                    "pattern": "^[a-z0-9]([-a-z0-9.]*[a-z0-9])?$"
+                }
+            }
+        },
         "plugin.schema.json": {
             "$schema": "https://json-schema.org/draft/2020-12/schema",
             "$comment": "One entry of the `plugins` value: a plugin pinned to an immutable source, with the skills to enable from it. Referenced from values.yaml (`plugins: [] # @schema itemRef:plugin.schema.json`) and bundled into values.schema.json by the helm-schema pre-commit hook. The source rules mirror skill.schema.json and what the api.kagent.dev/v1alpha3 AgentTemplateSpec refuses at admission (plugins[].source), so a branch, a tag, a short SHA or an OCI tag fails `helm template` instead of the API server.",
@@ -22,7 +46,7 @@
                         },
                         "url": {
                             "type": "string",
-                            "description": "http(s) URL of the repository. A private repository needs `skillsGitAuthSecretRef` and an https URL.",
+                            "description": "http(s) URL of the repository. A private repository needs `skillsGitAuthSecretRef` or `skillsGitAuthSecretRefs`, and an https URL.",
                             "pattern": "^https?://\\S+$"
                         }
                     }
@@ -97,7 +121,7 @@
                         },
                         "url": {
                             "type": "string",
-                            "description": "http(s) URL of the repository. A private repository needs `skillsGitAuthSecretRef` and an https URL.",
+                            "description": "http(s) URL of the repository. A private repository needs `skillsGitAuthSecretRef` or `skillsGitAuthSecretRefs`, and an https URL.",
                             "pattern": "^https?://\\S+$"
                         }
                     }
@@ -476,7 +500,7 @@
         },
         "plugins": {
             "type": "array",
-            "description": "Plugins, each pinned to an immutable source like a skill. An entry is `{git: {url, commit}, path, skills: [...]}` or `{oci: <ref@sha256:...>, path, skills: [...]}`. An Agent Plugins format package (`plugin.json` at its root) enables only the skills `skills` names (optional, unique, never a name `skills[]` or another plugin already uses), and its `mcp.json` servers load either way. A Claude Code format plugin (`.claude-plugin/plugin.json`) loads whole on the `claude` Harness, its hooks, commands and subagents included, and needs no `skills`. Rendered into the Agent's spec.template.plugins[] as `{source: {git | oci, path}, skills}`, `skills` only when set. The pinning rules of `skills[]` apply (a branch, a tag, a short SHA or an OCI tag fails the render), and `skillsGitAuthSecretRef` reaches every git plugin the way it reaches every git skill.",
+            "description": "Plugins, each pinned to an immutable source like a skill. An entry is `{git: {url, commit}, path, skills: [...]}` or `{oci: <ref@sha256:...>, path, skills: [...]}`. An Agent Plugins format package (`plugin.json` at its root) enables only the skills `skills` names (optional, unique, never a name `skills[]` or another plugin already uses), and its `mcp.json` servers load either way. A Claude Code format plugin (`.claude-plugin/plugin.json`) loads whole on the `claude` Harness, its hooks, commands and subagents included, and needs no `skills`. Rendered into the Agent's spec.template.plugins[] as `{source: {git | oci, path}, skills}`, `skills` only when set. The pinning rules of `skills[]` apply (a branch, a tag, a short SHA or an OCI tag fails the render), and `skillsGitAuthSecretRef` and `skillsGitAuthSecretRefs` reach a git plugin the way they reach a git skill.",
             "items": {
                 "$ref": "#/$defs/plugin.schema.json"
             },
@@ -487,7 +511,7 @@
         },
         "skills": {
             "type": "array",
-            "description": "Agent skills, each pinned to an immutable source the Harness materialises for the agent. An entry is `{name, git: {url, commit}, path}` — a public http(s) git repository at a full 40- or 64-hex commit id, `path` the skill's directory within the checkout — or `{name, oci: <ref@sha256:...>}`, a digest-pinned image (`path` selects a directory within it). Rendered into the Agent's spec.template.skills[] as `{name, source: {git | oci, path}}`. Names are unique; exactly one of git and oci is set. A branch, a tag, a short SHA or an OCI tag fails the render with a message naming the field (the CRD refuses them at admission); the composers pin skills to a commit and re-pin them on demand. A private repository needs `skillsGitAuthSecretRef` below.",
+            "description": "Agent skills, each pinned to an immutable source the Harness materialises for the agent. An entry is `{name, git: {url, commit}, path}` — a public http(s) git repository at a full 40- or 64-hex commit id, `path` the skill's directory within the checkout — or `{name, oci: <ref@sha256:...>}`, a digest-pinned image (`path` selects a directory within it). Rendered into the Agent's spec.template.skills[] as `{name, source: {git | oci, path}}`. Names are unique; exactly one of git and oci is set. A branch, a tag, a short SHA or an OCI tag fails the render with a message naming the field (the CRD refuses them at admission); the composers pin skills to a commit and re-pin them on demand. A private repository needs `skillsGitAuthSecretRef` or `skillsGitAuthSecretRefs` below.",
             "items": {
                 "$ref": "#/$defs/skill.schema.json"
             },
@@ -495,7 +519,7 @@
         },
         "skillsGitAuthSecretRef": {
             "type": "object",
-            "description": "One read credential for every private git skill and git plugin. The chart never creates the Secret; the tenant provisions it in the agent's namespace (on the platform: the namespace the agents are compiled in), or agent-manager mints it.",
+            "description": "One read credential for every git skill and git plugin, for an agent whose git sources are all on one host; `skillsGitAuthSecretRefs` is for several. The chart never creates the Secret; the tenant provisions it in the agent's namespace (on the platform: the namespace the agents are compiled in), or agent-manager mints it.",
             "additionalProperties": false,
             "properties": {
                 "name": {
@@ -505,6 +529,14 @@
                     "pattern": "^$|^[a-z0-9]([-a-z0-9.]*[a-z0-9])?$"
                 }
             }
+        },
+        "skillsGitAuthSecretRefs": {
+            "type": "array",
+            "description": "Read credentials for git skills and git plugins on several hosts, one per host: `{host, name}`, `host` the repository URL's host, with its port unless that is 443 (`gitlab.example.com`, `git.example.com:9443`), and `name` a Secret as in `skillsGitAuthSecretRef.name` (on GitLab the key `token` holds `base64(\"oauth2:<token>\")`). A credential reaches only the sources on its host; a source on a host without an entry is fetched anonymously. Refused together with `skillsGitAuthSecretRef.name`, and with two entries for a host.",
+            "items": {
+                "$ref": "#/$defs/gitauth.schema.json"
+            },
+            "maxItems": 20
         },
         "subscriptionID": {
             "type": "string"

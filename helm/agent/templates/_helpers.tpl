@@ -310,12 +310,45 @@ naming the entry.
 {{- end -}}
 
 {{/*
+The Secret a git source is read with, empty for an anonymous fetch:
+skillsGitAuthSecretRef.name for every source, else the entry of
+skillsGitAuthSecretRefs whose host is the URL's. Context: dict "url", "field"
+(the value path, for the failure message) and "values" (the chart's). Hosts
+compare without case and without the port 443.
+*/}}
+{{- define "agent.gitCredential" -}}
+{{- $name := (.values.skillsGitAuthSecretRef | default dict).name -}}
+{{- $refs := .values.skillsGitAuthSecretRefs | default list -}}
+{{- if and $name $refs -}}
+  {{- fail "skillsGitAuthSecretRef.name and skillsGitAuthSecretRefs are both set: name one Secret for every git source, or one per host" -}}
+{{- end -}}
+{{- if $refs -}}
+  {{- $host := (urlParse .url).host | lower | trimSuffix ":443" -}}
+  {{- $seen := dict -}}
+  {{- range $i, $ref := $refs -}}
+    {{- $refHost := $ref.host | lower | trimSuffix ":443" -}}
+    {{- if hasKey $seen $refHost -}}
+      {{- fail (printf "skillsGitAuthSecretRefs[%d].host %q is already used by skillsGitAuthSecretRefs[%d]: a host has one credential" $i $ref.host (get $seen $refHost)) -}}
+    {{- end -}}
+    {{- $_ := set $seen $refHost $i -}}
+    {{- if eq $refHost $host -}}
+      {{- if not (hasPrefix "https://" $.url) -}}
+        {{- fail (printf "%s: skillsGitAuthSecretRefs[%d] is for this source's host, so it needs an https:// URL; got %q" $.field $i $.url) -}}
+      {{- end -}}
+      {{- $name = $ref.name -}}
+    {{- end -}}
+  {{- end -}}
+{{- end -}}
+{{- $name -}}
+{{- end -}}
+
+{{/*
 One immutable artifact source {git|oci, path} from a value entry {git|oci,
 path}. Context: dict "entry", "field" (the value path, for the failure
-message) and "credential" (skillsGitAuthSecretRef.name). With a credential,
-every git source carries credentialRef {name, key: token}; the CRD admits a
-credential on an https URL only, so a plain http source fails the render here,
-naming the entry.
+message) and "values" (the chart's). A git source with a credential
+("agent.gitCredential") carries credentialRef {name, key: token}; the CRD
+admits a credential on an https URL only, so a plain http source fails the
+render here, naming the entry.
 */}}
 {{- define "agent.artifactSource" -}}
 {{- $entry := .entry -}}
@@ -323,12 +356,13 @@ naming the entry.
 git:
   url: {{ .url | quote }}
   commit: {{ .commit | quote }}
-  {{- if $.credential }}
+  {{- $credential := include "agent.gitCredential" (dict "url" .url "field" $.field "values" $.values) }}
+  {{- if $credential }}
   {{- if not (hasPrefix "https://" .url) }}
     {{- fail (printf "%s: skillsGitAuthSecretRef.name is set, so every git source needs an https:// URL (the credential is offered to the source's https host only); got %q" $.field .url) }}
   {{- end }}
   credentialRef:
-    name: {{ $.credential | quote }}
+    name: {{ $credential | quote }}
     key: token
   {{- end }}
 {{- end }}
@@ -342,29 +376,26 @@ path: {{ . | quote }}
 
 {{/*
 The template's spec.skills: every value entry {name, git|oci, path} as a
-{name, source: {git|oci, path}} item. With skillsGitAuthSecretRef.name set,
-every git source carries credentialRef {name, key: token} (one credential fans
-out to every git skill).
+{name, source: {git|oci, path}} item, a git source with the credential
+"agent.gitCredential" finds for it.
 */}}
 {{- define "agent.skills" -}}
-{{- $credential := (.Values.skillsGitAuthSecretRef | default dict).name -}}
 {{- range $i, $skill := .Values.skills }}
 - name: {{ $skill.name | quote }}
   source:
-    {{- include "agent.artifactSource" (dict "entry" $skill "field" (printf "skills[%d] %q" $i $skill.name) "credential" $credential) | nindent 4 }}
+    {{- include "agent.artifactSource" (dict "entry" $skill "field" (printf "skills[%d] %q" $i $skill.name) "values" $.Values) | nindent 4 }}
 {{- end }}
 {{- end -}}
 
 {{/*
 The template's spec.plugins: every value entry {git|oci, path, skills} as a
 {source: {git|oci, path}, skills} item, skills only when the entry selects
-some. The same credential as the skills reaches every git plugin.
+some. A git plugin is read with the same credential as a git skill of its host.
 */}}
 {{- define "agent.plugins" -}}
-{{- $credential := (.Values.skillsGitAuthSecretRef | default dict).name -}}
 {{- range $i, $plugin := .Values.plugins }}
 - source:
-    {{- include "agent.artifactSource" (dict "entry" $plugin "field" (printf "plugins[%d]" $i) "credential" $credential) | nindent 4 }}
+    {{- include "agent.artifactSource" (dict "entry" $plugin "field" (printf "plugins[%d]" $i) "values" $.Values) | nindent 4 }}
   {{- with $plugin.skills }}
   skills:
     {{- toYaml . | nindent 4 }}
