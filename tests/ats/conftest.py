@@ -103,16 +103,16 @@ DISCOVERY_LABEL = "kagent.dev/discovery"
 # The kagent line (giantswarm/kagent-upstream), a release tag `vX.Y.Z` or
 # `vX.Y.Z-rc.N` without the `v`: the kagent chart and the controller image
 # carry this version.
-KAGENT_LINE = "2.0.0-rc.4"
+KAGENT_LINE = "2.0.0-rc.6"
 KAGENT_CHARTS = "oci://gsoci.azurecr.io/giantswarm/kagent/helm"
 # The Go ADK runtime image of that release, by digest — the image index digest
 # `crane digest gsoci.azurecr.io/giantswarm/kagent/golang-adk:<KAGENT_LINE>`
 # reports. Renovate moves it with KAGENT_LINE (renovate-custom.json5).
-HARNESS_IMAGE = "gsoci.azurecr.io/giantswarm/kagent/golang-adk@sha256:3c440a66230bea1d6abfe9299084743a96d6a96bf716af105867debd84944ec6"
+HARNESS_IMAGE = "gsoci.azurecr.io/giantswarm/kagent/golang-adk@sha256:70847b20566c2749b3767f7f21f216af4d133016b789509ab0fbe58aeabe20b3"
 # The Substrate line (giantswarm/substrate), a release tag without the `v`: the
 # substrate, substrate-podcert and substrate-atelet charts, their images and
 # the gVisor worker image.
-SUBSTRATE_LINE = "2.0.0-rc.3"
+SUBSTRATE_LINE = "2.0.0-rc.4"
 SUBSTRATE_CHARTS = "oci://gsoci.azurecr.io/giantswarm/substrate/helm"
 WORKER_IMAGE = f"gsoci.azurecr.io/giantswarm/substrate/ateworker-gvisor:{SUBSTRATE_LINE}"
 
