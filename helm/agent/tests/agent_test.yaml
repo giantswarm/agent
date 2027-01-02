@@ -588,6 +588,91 @@ tests:
       - failedTemplate:
           errorPattern: 'skills\[1\] "intranet": skillsGitAuthSecretRef.name is set, so every git source needs an https:// URL'
 
+  # sources on several hosts: a credential reaches its own host only
+  - it: renders each host's credentialRef on that host's git skills and plugins, and none on another host
+    set:
+      skillsGitAuthSecretRefs:
+        - host: github.com
+          name: github-token
+        - host: Git.Example.com:8443
+          name: gitlab-token
+      skills:
+        - name: github
+          git: {url: "https://GitHub.com:443/example/skills", commit: 0123456789abcdef0123456789abcdef01234567}
+        - name: gitlab
+          git: {url: "https://git.example.com:8443/group/sub/skills", commit: 0123456789abcdef0123456789abcdef01234567}
+        - name: other-port
+          git: {url: "https://git.example.com/group/skills", commit: 0123456789abcdef0123456789abcdef01234567}
+        - name: subdomain
+          git: {url: "https://github.com.example.com/group/skills", commit: 0123456789abcdef0123456789abcdef01234567}
+        - name: host-in-path
+          git: {url: "https://example.com/github.com/skills", commit: 0123456789abcdef0123456789abcdef01234567}
+      plugins:
+        - git: {url: "https://git.example.com:8443/group/plugin", commit: 0123456789abcdef0123456789abcdef01234567}
+        - git: {url: "https://gitlab.com/group/plugin", commit: 0123456789abcdef0123456789abcdef01234567}
+    asserts:
+      - equal:
+          path: spec.template.inline.skills[0].source.git.credentialRef
+          value: {name: github-token, key: token}
+      - equal:
+          path: spec.template.inline.skills[1].source.git.credentialRef
+          value: {name: gitlab-token, key: token}
+      - notExists:
+          path: spec.template.inline.skills[2].source.git.credentialRef
+      - notExists:
+          path: spec.template.inline.skills[3].source.git.credentialRef
+      - notExists:
+          path: spec.template.inline.skills[4].source.git.credentialRef
+      - equal:
+          path: spec.template.inline.plugins[0].source.git.credentialRef
+          value: {name: gitlab-token, key: token}
+      - notExists:
+          path: spec.template.inline.plugins[1].source.git.credentialRef
+
+  - it: refuses skillsGitAuthSecretRef.name beside skillsGitAuthSecretRefs
+    set:
+      skillsGitAuthSecretRef:
+        name: kagent-skills-token
+      skillsGitAuthSecretRefs:
+        - {host: github.com, name: github-token}
+      skills:
+        - name: runbooks
+          git: {url: "https://github.com/example/skills", commit: 0123456789abcdef0123456789abcdef01234567}
+    asserts:
+      - failedTemplate:
+          errorPattern: 'skillsGitAuthSecretRef.name and skillsGitAuthSecretRefs are both set'
+
+  - it: refuses two credentials for one host
+    set:
+      skillsGitAuthSecretRefs:
+        - {host: github.com, name: github-token}
+        - {host: "GitHub.com:443", name: other-token}
+      skills:
+        - name: runbooks
+          git: {url: "https://gitlab.com/example/skills", commit: 0123456789abcdef0123456789abcdef01234567}
+    asserts:
+      - failedTemplate:
+          errorPattern: 'skillsGitAuthSecretRefs\[1\].host "GitHub.com:443" is already used by skillsGitAuthSecretRefs\[0\]'
+
+  - it: refuses a plain http git skill on a host with a credential, naming the skill
+    set:
+      skillsGitAuthSecretRefs:
+        - {host: git.example.com, name: gitlab-token}
+      skills:
+        - name: intranet
+          git: {url: "http://git.example.com/skills", commit: 0123456789abcdef0123456789abcdef01234567}
+    asserts:
+      - failedTemplate:
+          errorPattern: 'skills\[0\] "intranet": skillsGitAuthSecretRefs\[0\] is for this source.s host, so it needs an https:// URL'
+
+  - it: refuses a URL as a host through the values schema
+    set:
+      skillsGitAuthSecretRefs:
+        - {host: "https://git.example.com", name: gitlab-token}
+    asserts:
+      - failedTemplate:
+          errorPattern: 'skillsGitAuthSecretRefs'
+
   - it: refuses an unknown key under skillsGitAuthSecretRef through the values schema
     set:
       skillsGitAuthSecretRef:
